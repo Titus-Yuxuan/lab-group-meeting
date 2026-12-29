@@ -15,6 +15,11 @@ const envBase =
     ? process.env.SITE_BASE
     : null;
 
+const envSubmitEndpoint =
+  typeof process !== 'undefined' && process.env && process.env.SUBMIT_ENDPOINT
+    ? process.env.SUBMIT_ENDPOINT
+    : null;
+
 export const siteConfig = {
   /** 课题组名称（中/英） */
   name: {
@@ -73,6 +78,25 @@ export const siteConfig = {
 
   /** GitHub 仓库信息 */
   repoUrl: 'https://github.com/Titus-Yuxuan/lab-group-meeting',
+
+  /**
+   * 隐藏页面上的 GitHub 仓库链接与图标（默认 true）：
+   * 组员全程只在课题组网页浏览与 /submit 提交，不引导访问仓库地址。
+   * 注意：若仓库本身仍为 Public，仅隐藏链接不代表真正私有。
+   */
+  hideRepoLinks: true,
+
+  /**
+   * 网页端直接提交配置（配合 worker/ 目录下的 Cloudflare Worker 安全中转）
+   * 部署 Worker 后，将获得的 HTTPS 地址填入 endpoint（或通过环境变量 SUBMIT_ENDPOINT 注入）。
+   * 切勿在此处填写 GitHub Token！Token 仅保存在 Cloudflare Worker Secret 中。
+   */
+  submission: {
+    enabled: true,
+    endpoint: envSubmitEndpoint || '',
+    maxTotalMB: 25,
+    maxFileMB: 25,
+  },
 
   /**
    * GitHub Pages 子路径：

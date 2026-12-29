@@ -28,7 +28,7 @@ import {
 import { config } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 
-type NavKey = 'home' | 'reports' | 'members' | 'schedule' | 'publications' | 'resources' | 'guide';
+type NavKey = 'home' | 'reports' | 'members' | 'schedule' | 'publications' | 'resources' | 'submit';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { isEn, prefix, theme, toggleTheme, toggleLocale, setSearchOpen } = useApp();
@@ -43,7 +43,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (p.startsWith('/schedule')) return 'schedule';
     if (p.startsWith('/publications')) return 'publications';
     if (p.startsWith('/resources')) return 'resources';
-    if (p.startsWith('/guide')) return 'guide';
+    if (p.startsWith('/submit') || p.startsWith('/guide')) return 'submit';
     return 'home';
   }, [location.pathname]);
 
@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     schedule: `${prefix}/schedule`,
     publications: `${prefix}/publications`,
     resources: `${prefix}/resources`,
-    guide: `${prefix}/guide/`,
+    submit: `${prefix}/submit`,
   };
 
   const navOptions: GlassTabOption<NavKey>[] = [
@@ -64,8 +64,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { value: 'schedule', label: isEn ? 'Schedule' : '日程' },
     { value: 'publications', label: isEn ? 'Papers' : '成果' },
     { value: 'resources', label: isEn ? 'Links' : '资源' },
-    { value: 'guide', label: isEn ? 'Guide' : '指南' },
+    { value: 'submit', label: isEn ? 'Submit' : '提交' },
   ];
+
+  const showRepoLink = !config.privateMode && !config.hideRepoLinks && Boolean(config.repoUrl);
 
   const mobileTabItems: GlassTabBarItem<NavKey>[] = [
     { value: 'home', label: isEn ? 'Home' : '首页', icon: <IconHome /> },
@@ -95,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <GlassButton
             asChild
             size="md"
-            className="!px-3.5 !pr-4 shrink-0"
+            className="!px-3 sm:!px-3.5 sm:!pr-4 shrink-0"
           >
             <Link to={`${prefix}/`} className="inline-flex items-center gap-2.5 no-underline">
               <LabSeal className="h-6 w-6 shrink-0" />
@@ -147,15 +149,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 {theme === 'dark' ? <IconSun className="h-4 w-4" /> : <IconMoon className="h-4 w-4" />}
               </GlassButtonGroupItem>
-              {!config.privateMode && config.repoUrl && (
-                <>
+              {showRepoLink && (
+                <span className="hidden lg:flex items-center">
                   <GlassButtonGroupSeparator />
                   <GlassButtonGroupItem asChild aria-label="GitHub">
                     <a href={config.repoUrl} target="_blank" rel="noopener noreferrer">
                       <IconGithub className="h-4 w-4" />
                     </a>
                   </GlassButtonGroupItem>
-                </>
+                </span>
               )}
               <span className="flex lg:hidden items-center">
                 <GlassButtonGroupSeparator />
@@ -241,7 +243,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </footer>
 
       {/* Mobile Floating WebGL2 Bottom Tab Bar */}
-      <div className="fixed inset-x-3 bottom-3 z-40 flex justify-center lg:hidden">
+      <div
+        className="fixed inset-x-3 z-40 flex justify-center lg:hidden"
+        style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      >
         <GlassTabBar
           items={mobileTabItems}
           value={mobileValue}

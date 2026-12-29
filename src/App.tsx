@@ -15,6 +15,7 @@ import { SchedulePage } from '@/pages/SchedulePage';
 import { PublicationsPage } from '@/pages/PublicationsPage';
 import { ResourcesPage } from '@/pages/ResourcesPage';
 import { GuidePage } from '@/pages/GuidePage';
+import { SubmitPage } from '@/pages/SubmitPage';
 
 function AppRoutes() {
   return (
@@ -34,6 +35,8 @@ function AppRoutes() {
         <Route path="/guide" element={<GuidePage />} />
         <Route path="/guide/" element={<GuidePage />} />
         <Route path="/guide/templates" element={<GuidePage />} />
+        <Route path="/submit" element={<SubmitPage />} />
+        <Route path="/submit/" element={<SubmitPage />} />
 
         {/* English Mirror */}
         <Route path="/en" element={<HomePage />} />
@@ -50,6 +53,8 @@ function AppRoutes() {
         <Route path="/en/guide" element={<GuidePage />} />
         <Route path="/en/guide/" element={<GuidePage />} />
         <Route path="/en/guide/templates" element={<GuidePage />} />
+        <Route path="/en/submit" element={<SubmitPage />} />
+        <Route path="/en/submit/" element={<SubmitPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

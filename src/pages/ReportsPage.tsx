@@ -191,7 +191,7 @@ export function ReportsPage() {
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]" style={{ color: 'var(--color-muted)' }}>
         <span>{isEn ? `Showing ${filtered.length} report(s)` : `共找到 ${filtered.length} 份汇报`}</span>
         <Link
-          to={`${prefix}/guide/`}
+          to={`${prefix}/submit`}
           className="inline-flex items-center gap-1.5 font-semibold no-underline hover:underline"
           style={{ color: 'var(--color-h2)' }}
         >

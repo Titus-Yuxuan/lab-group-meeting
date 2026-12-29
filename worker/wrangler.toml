@@ -1,0 +1,19 @@
+name = "lab-report-submit-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+GITHUB_OWNER = "Titus-Yuxuan"
+GITHUB_REPO = "lab-group-meeting"
+GITHUB_BRANCH = "main"
+# 允许跨域提交的前端来源（逗号分隔，生产环境请保留你的 GitHub Pages 域名）
+ALLOWED_ORIGINS = "https://titus-yuxuan.github.io,http://localhost:5173,http://127.0.0.1:4180,http://127.0.0.1:4187"
+# 设为 "true" 则跳过 PR 直接提交到 main；默认 "false"（创建 PR 供管理员审核合并）
+AUTO_MERGE = "false"
+MAX_TOTAL_MB = "25"
+MAX_FILE_MB = "25"
+
+# 敏感配置请通过 `npx wrangler secret put <NAME>` 加密写入，绝不要写进本文件！
+# 必需 Secrets:
+#   - GITHUB_TOKEN     (Fine-grained PAT, 仅授权本仓库 Contents: RW + Pull requests: RW)
+#   - SUBMIT_PASSCODE  (课题组内部提交口令，组员在 /submit 页面输入)

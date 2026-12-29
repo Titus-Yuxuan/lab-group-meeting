@@ -113,8 +113,8 @@ export function HomePage() {
               </Link>
             </GlassButton>
             <GlassButton asChild size="lg" icon={<IconUpload className="h-4 w-4" />}>
-              <Link to={`${prefix}/guide/`}>
-                {isEn ? 'Submit Report' : '提交汇报指南'}
+              <Link to={`${prefix}/submit`}>
+                {isEn ? 'Submit Report' : '提交汇报'}
               </Link>
             </GlassButton>
             <GlassButton asChild size="lg" icon={<IconScholars className="h-4 w-4" />}>

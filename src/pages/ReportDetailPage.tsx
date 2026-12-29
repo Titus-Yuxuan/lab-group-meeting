@@ -44,7 +44,7 @@ export function ReportDetailPage() {
 
   const activeFile = report.files.find((f) => f.relPath === activeKey) || report.files[0];
   const repoDirUrl =
-    !config.privateMode && config.repoUrl
+    !config.privateMode && !config.hideRepoLinks && config.repoUrl
       ? `${config.repoUrl.replace(/\/$/, '')}/tree/main/${report.relDir}`
       : '';
 

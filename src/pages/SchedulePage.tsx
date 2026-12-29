@@ -133,7 +133,7 @@ export function SchedulePage() {
                     </GlassButton>
                   ) : item.status === 'upcoming' ? (
                     <GlassButton asChild size="sm" icon={<IconUpload className="h-3.5 w-3.5" />}>
-                      <Link to={`${prefix}/guide/`}>{isEn ? 'Submit' : '去提交'}</Link>
+                      <Link to={`${prefix}/submit`}>{isEn ? 'Submit' : '去提交'}</Link>
                     </GlassButton>
                   ) : null}
                 </div>
