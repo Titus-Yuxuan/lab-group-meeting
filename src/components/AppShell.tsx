@@ -1,0 +1,257 @@
+import React, { useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+  GlassTabs,
+  GlassBadge,
+  type GlassTabOption,
+} from '@/components/liquid-glass';
+import { GlassTabBar, type GlassTabBarItem } from '@/components/liquid-glass/glass-tab-bar';
+import { WarmAcademicBackdrop } from '@/components/WarmAcademicBackdrop';
+import { LabSeal } from '@/components/LabSeal';
+import { SearchDialog } from '@/components/SearchDialog';
+import {
+  IconArchive,
+  IconCalendar,
+  IconGithub,
+  IconHome,
+  IconMenu,
+  IconMoon,
+  IconScholars,
+  IconSearch,
+  IconSun,
+  IconX,
+} from '@/components/AcademicIcons';
+import { config } from '@/lib/data';
+import { useApp } from '@/lib/app-context';
+
+type NavKey = 'home' | 'reports' | 'members' | 'schedule' | 'publications' | 'resources' | 'guide';
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { isEn, prefix, theme, toggleTheme, toggleLocale, setSearchOpen } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const activeKey = useMemo<NavKey>(() => {
+    const p = location.pathname.replace(/^\/en(?=\/|$)/, '') || '/';
+    if (p.startsWith('/reports')) return 'reports';
+    if (p.startsWith('/members')) return 'members';
+    if (p.startsWith('/schedule')) return 'schedule';
+    if (p.startsWith('/publications')) return 'publications';
+    if (p.startsWith('/resources')) return 'resources';
+    if (p.startsWith('/guide')) return 'guide';
+    return 'home';
+  }, [location.pathname]);
+
+  const routeMap: Record<NavKey, string> = {
+    home: `${prefix}/`,
+    reports: `${prefix}/reports/`,
+    members: `${prefix}/members/`,
+    schedule: `${prefix}/schedule`,
+    publications: `${prefix}/publications`,
+    resources: `${prefix}/resources`,
+    guide: `${prefix}/guide/`,
+  };
+
+  const navOptions: GlassTabOption<NavKey>[] = [
+    { value: 'home', label: isEn ? 'Home' : '首页' },
+    { value: 'reports', label: isEn ? 'Reports' : '归档' },
+    { value: 'members', label: isEn ? 'Members' : '成员' },
+    { value: 'schedule', label: isEn ? 'Schedule' : '日程' },
+    { value: 'publications', label: isEn ? 'Papers' : '成果' },
+    { value: 'resources', label: isEn ? 'Links' : '资源' },
+    { value: 'guide', label: isEn ? 'Guide' : '指南' },
+  ];
+
+  const mobileTabItems: GlassTabBarItem<NavKey>[] = [
+    { value: 'home', label: isEn ? 'Home' : '首页', icon: <IconHome /> },
+    { value: 'reports', label: isEn ? 'Reports' : '归档', icon: <IconArchive /> },
+    { value: 'members', label: isEn ? 'Members' : '成员', icon: <IconScholars /> },
+    { value: 'schedule', label: isEn ? 'Schedule' : '日程', icon: <IconCalendar /> },
+  ];
+
+  const go = (val: NavKey) => {
+    setDrawerOpen(false);
+    navigate(routeMap[val]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const mobileValue: NavKey = (['home', 'reports', 'members', 'schedule'] as NavKey[]).includes(activeKey)
+    ? activeKey
+    : 'home';
+
+  return (
+    <div className="relative flex min-h-screen flex-col">
+      <WarmAcademicBackdrop />
+
+      {/* Top Floating WebGL2 Liquid Glass Header */}
+      <header className="sticky top-0 z-40 px-4 pt-3.5 pb-2 sm:px-6">
+        <div className="mx-auto flex max-w-[1220px] items-center justify-between gap-3">
+          {/* Brand Seal Capsule */}
+          <GlassButton
+            asChild
+            size="md"
+            className="!px-3.5 !pr-4 shrink-0"
+          >
+            <Link to={`${prefix}/`} className="inline-flex items-center gap-2.5 no-underline">
+              <LabSeal className="h-6 w-6 shrink-0" />
+              <span
+                className="font-editorial text-[14.5px] font-bold tracking-tight"
+                style={{ color: 'var(--color-main-title)' }}
+              >
+                {isEn ? config.shortName.en : config.shortName.zh}
+              </span>
+            </Link>
+          </GlassButton>
+
+          {/* Center WebGL2 Magnifying Lens Tabs (Desktop) */}
+          <nav className="hidden lg:flex items-center" aria-label={isEn ? 'Primary navigation' : '主导航'}>
+            <GlassTabs
+              options={navOptions}
+              value={activeKey}
+              onValueChange={go}
+              size="md"
+              aria-label={isEn ? 'Primary navigation' : '主导航'}
+            />
+          </nav>
+
+          {/* Right Utility Controls in One Unified Glass Body */}
+          <div className="flex items-center gap-2 shrink-0">
+            {config.privateMode && (
+              <GlassBadge dotColor="#C65911" className="hidden sm:inline-flex">
+                {isEn ? 'Internal' : '内部'}
+              </GlassBadge>
+            )}
+
+            <GlassButtonGroup size="md" aria-label={isEn ? 'Utilities' : '工具栏'}>
+              <GlassButtonGroupItem
+                aria-label={isEn ? 'Search (⌘K)' : '搜索 (⌘K)'}
+                onClick={() => setSearchOpen(true)}
+              >
+                <IconSearch className="h-4 w-4" />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem
+                aria-label={isEn ? '切换为中文' : 'Switch to English'}
+                onClick={toggleLocale}
+              >
+                <span className="text-[12px] font-semibold tracking-wide">{isEn ? '中' : 'EN'}</span>
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                aria-label={theme === 'dark' ? (isEn ? 'Light mode' : '浅色模式') : (isEn ? 'Dark mode' : '深色模式')}
+                onClick={toggleTheme}
+              >
+                {theme === 'dark' ? <IconSun className="h-4 w-4" /> : <IconMoon className="h-4 w-4" />}
+              </GlassButtonGroupItem>
+              {!config.privateMode && config.repoUrl && (
+                <>
+                  <GlassButtonGroupSeparator />
+                  <GlassButtonGroupItem asChild aria-label="GitHub">
+                    <a href={config.repoUrl} target="_blank" rel="noopener noreferrer">
+                      <IconGithub className="h-4 w-4" />
+                    </a>
+                  </GlassButtonGroupItem>
+                </>
+              )}
+              <span className="flex lg:hidden items-center">
+                <GlassButtonGroupSeparator />
+                <GlassButtonGroupItem
+                  aria-label={isEn ? 'More pages' : '更多页面'}
+                  onClick={() => setDrawerOpen((v) => !v)}
+                >
+                  {drawerOpen ? <IconX className="h-4 w-4" /> : <IconMenu className="h-4 w-4" />}
+                </GlassButtonGroupItem>
+              </span>
+            </GlassButtonGroup>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Drawer */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[#181613]/25 px-4 pt-20 backdrop-blur-md lg:hidden"
+          onClick={() => setDrawerOpen(false)}
+        >
+          <div
+            className="paper-sheet w-full max-w-sm p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 text-xs font-semibold tracking-widest uppercase" style={{ color: 'var(--color-accent)' }}>
+              {isEn ? 'Directory' : '全站目录'}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {navOptions.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => go(item.value)}
+                  className="rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors"
+                  style={{
+                    backgroundColor: activeKey === item.value ? 'var(--color-main-title)' : 'var(--bg-subtle)',
+                    borderColor: activeKey === item.value ? 'var(--color-main-title)' : 'var(--border-light)',
+                    color: activeKey === item.value ? '#FCF9F2' : 'var(--color-text)',
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="relative z-10 flex-1 px-4 pt-5 pb-28 sm:px-6 lg:pb-16">
+        <div className="mx-auto max-w-[1220px]">{children}</div>
+      </main>
+
+      {/* Editorial Footer */}
+      <footer className="relative z-10 hidden px-4 pb-8 sm:px-6 lg:block">
+        <div className="mx-auto max-w-[1220px]">
+          <div
+            className="paper-card flex flex-wrap items-center justify-between gap-4 px-6 py-4 text-[13px]"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <LabSeal className="h-5 w-5" />
+              <span className="font-editorial font-semibold" style={{ color: 'var(--color-main-title)' }}>
+                {isEn ? config.name.en : config.name.zh}
+              </span>
+              <span>·</span>
+              <span>
+                {config.privateMode
+                  ? isEn
+                    ? 'Internal Use Only'
+                    : '内部资料 · 请勿外传'
+                  : isEn
+                    ? config.affiliation.en
+                    : config.affiliation.zh}
+              </span>
+            </div>
+            <div className="font-mono text-[12px]">
+              © {new Date().getFullYear()}
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Floating WebGL2 Bottom Tab Bar */}
+      <div className="fixed inset-x-3 bottom-3 z-40 flex justify-center lg:hidden">
+        <GlassTabBar
+          items={mobileTabItems}
+          value={mobileValue}
+          onValueChange={go}
+          aria-label={isEn ? 'Mobile navigation' : '底部导航'}
+          className="w-full max-w-[420px]"
+        />
+      </div>
+
+      <SearchDialog />
+    </div>
+  );
+}

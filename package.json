@@ -1,0 +1,40 @@
+{
+  "name": "lab-group-meeting",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Research group meeting report archive powered by React 19, Tailwind CSS v4, and WebGL2 Liquid Glass UI.",
+  "scripts": {
+    "prepare:data": "node scripts/convert-office.mjs && node scripts/build-index.mjs && node scripts/copy-assets.mjs",
+    "dev": "npm run prepare:data && vite",
+    "build": "npm run prepare:data && vite build",
+    "preview": "vite preview",
+    "validate:pr": "node scripts/validate-pr.mjs",
+    "validate:all": "node scripts/validate-pr.mjs --all",
+    "convert:office": "node scripts/convert-office.mjs",
+    "build:index": "node scripts/build-index.mjs"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
+    "markdown-it": "^14.1.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.6.3",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.2.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.2.1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "title": "年末专题交流：交互式分析工具演示",
+  "title_en": "Year-end Seminar: Interactive Analysis Demo",
+  "speaker": "王五",
+  "speakerId": "wang-wu",
+  "date": "2026-12-23",
+  "tags": ["工具演示", "可视化"],
+  "summary": "演示独立 HTML 交互报告在沙箱 iframe 中的安全在线预览效果，支持切换指标并保留下载。",
+  "summary_en": "Demonstrates sandboxed inline preview of a standalone interactive HTML report.",
+  "links": []
+}

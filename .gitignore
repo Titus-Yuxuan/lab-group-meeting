@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build & cache
+dist/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+docs/.vitepress/.generated/
+
+# Generated runtime assets (rebuilt automatically in CI & local build)
+docs/public/_files/
+docs/public/_previews/
+
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+~$*.pptx
+~$*.docx
+~$*.xlsx
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*

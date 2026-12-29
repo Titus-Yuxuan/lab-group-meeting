@@ -1,0 +1,73 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { GlassStyles, GlassSurfaceProvider } from '@/components/liquid-glass';
+import { GlassToaster } from '@/components/liquid-glass/glass-toast';
+import { AppProvider } from '@/lib/app-context';
+import { getBase } from '@/lib/data';
+import { AppShell } from '@/components/AppShell';
+
+import { HomePage } from '@/pages/HomePage';
+import { ReportsPage } from '@/pages/ReportsPage';
+import { ReportDetailPage } from '@/pages/ReportDetailPage';
+import { MembersPage } from '@/pages/MembersPage';
+import { MemberDetailPage } from '@/pages/MemberDetailPage';
+import { SchedulePage } from '@/pages/SchedulePage';
+import { PublicationsPage } from '@/pages/PublicationsPage';
+import { ResourcesPage } from '@/pages/ResourcesPage';
+import { GuidePage } from '@/pages/GuidePage';
+
+function AppRoutes() {
+  return (
+    <AppShell>
+      <Routes>
+        {/* Chinese (Default) */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/reports/" element={<ReportsPage />} />
+        <Route path="/reports/:slug" element={<ReportDetailPage />} />
+        <Route path="/members" element={<MembersPage />} />
+        <Route path="/members/" element={<MembersPage />} />
+        <Route path="/members/:id" element={<MemberDetailPage />} />
+        <Route path="/schedule" element={<SchedulePage />} />
+        <Route path="/publications" element={<PublicationsPage />} />
+        <Route path="/resources" element={<ResourcesPage />} />
+        <Route path="/guide" element={<GuidePage />} />
+        <Route path="/guide/" element={<GuidePage />} />
+        <Route path="/guide/templates" element={<GuidePage />} />
+
+        {/* English Mirror */}
+        <Route path="/en" element={<HomePage />} />
+        <Route path="/en/" element={<HomePage />} />
+        <Route path="/en/reports" element={<ReportsPage />} />
+        <Route path="/en/reports/" element={<ReportsPage />} />
+        <Route path="/en/reports/:slug" element={<ReportDetailPage />} />
+        <Route path="/en/members" element={<MembersPage />} />
+        <Route path="/en/members/" element={<MembersPage />} />
+        <Route path="/en/members/:id" element={<MemberDetailPage />} />
+        <Route path="/en/schedule" element={<SchedulePage />} />
+        <Route path="/en/publications" element={<PublicationsPage />} />
+        <Route path="/en/resources" element={<ResourcesPage />} />
+        <Route path="/en/guide" element={<GuidePage />} />
+        <Route path="/en/guide/" element={<GuidePage />} />
+        <Route path="/en/guide/templates" element={<GuidePage />} />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AppShell>
+  );
+}
+
+export default function App() {
+  const basename = getBase().replace(/\/$/, '') || '/';
+  return (
+    <GlassSurfaceProvider surface="hybrid">
+      <GlassStyles />
+      <BrowserRouter basename={basename}>
+        <AppProvider>
+          <AppRoutes />
+          <GlassToaster side="top" align="end" />
+        </AppProvider>
+      </BrowserRouter>
+    </GlassSurfaceProvider>
+  );
+}

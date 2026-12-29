@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Benchmark Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .card {
+      max-width: 760px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px 24px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+    }
+    p.sub {
+      margin: 0 0 18px;
+      color: #64748b;
+      font-size: 13px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 120px 1fr 64px;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    .bar-bg {
+      height: 16px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar {
+      height: 100%;
+      background: #2563eb;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .val {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: #334155;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>交互式实验指标对比（HTML 沙箱预览示例）</h1>
+    <p class="sub">点击下方按钮切换不同评测维度，所有脚本在独立 iframe 沙箱内安全运行。</p>
+    <div class="tabs">
+      <button data-metric="acc" class="active">准确率 (%)</button>
+      <button data-metric="f1">F1 分数 (%)</button>
+      <button data-metric="speed">吞吐速度 (req/s)</button>
+    </div>
+    <div id="chart"></div>
+  </div>
+  <script>
+    const datasets = {
+      acc: { unit: '%', max: 100, rows: [['Baseline A', 78.4], ['Baseline B', 81.9], ['Baseline C', 83.2], ['Proposed', 86.7]] },
+      f1: { unit: '%', max: 100, rows: [['Baseline A', 76.1], ['Baseline B', 80.5], ['Baseline C', 82.0], ['Proposed', 85.9]] },
+      speed: { unit: '', max: 140, rows: [['Baseline A', 120], ['Baseline B', 96], ['Baseline C', 88], ['Proposed', 112]] }
+    };
+    const chart = document.getElementById('chart');
+    function render(key) {
+      const ds = datasets[key];
+      chart.innerHTML = ds.rows.map(([label, value]) => {
+        const pct = Math.max(4, Math.min(100, (value / ds.max) * 100));
+        return '<div class="row"><div>' + label + '</div><div class="bar-bg"><div class="bar" style="width:' + pct + '%"></div></div><div class="val">' + value + ds.unit + '</div></div>';
+      }).join('');
+    }
+    document.querySelectorAll('button[data-metric]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('button[data-metric]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        render(btn.dataset.metric);
+      });
+    });
+    render('acc');
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "title": "基线实验复现与误差分析阶段汇报",
+  "title_en": "Baseline Reproduction & Error Analysis",
+  "speaker": "李四",
+  "speakerId": "li-si",
+  "date": "2026-12-09",
+  "tags": ["实验进展", "基线复现"],
+  "summary": "包含 PPTX、DOCX 与 Markdown 混合提交示例。推送到 GitHub 后 Actions 将自动将 PPTX/DOCX 转为 PDF 预览。",
+  "summary_en": "Sample mixed submission containing PPTX, DOCX, and Markdown. GitHub Actions auto-converts Office files to PDF previews.",
+  "links": []
+}

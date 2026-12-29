@@ -1,0 +1,16 @@
+{
+  "title": "替换为汇报中文标题",
+  "title_en": "Optional English Title",
+  "speaker": "张三",
+  "speakerId": "zhang-san",
+  "date": "2026-12-30",
+  "tags": ["文献精读", "实验进展"],
+  "summary": "用一两句话概括本次汇报内容（可选）。",
+  "summary_en": "Optional one-sentence summary in English.",
+  "links": [
+    {
+      "label": "相关论文 / 代码链接",
+      "url": "https://example.com"
+    }
+  ]
+}

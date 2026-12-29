@@ -1,0 +1,454 @@
+@import 'tailwindcss';
+
+/* Support both [data-theme="dark"] (required by bilalgursen/liquid-glass) and .dark */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, .dark, .dark *));
+
+@theme {
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "Georgia", "Times New Roman", serif;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", "SF Mono", Consolas, Menlo, monospace;
+}
+
+/* ==========================================================================
+   暖纸白学术期刊风 / Warm Ivory Academic Journal Design Tokens
+   严格对齐 /Users/cyans/papaer/utilities/ 视觉基准色系
+   ========================================================================== */
+:root {
+  --bg-page: #f3efe6;
+  --bg-paper: #fcf9f2;
+  --bg-subtle: #f5efe3;
+  --bg-table-header: #ece4d6;
+  --bg-row-alt: #f7f2e8;
+  --bg-row-hover: #efe8d8;
+
+  --border-light: #dcd3c2;
+  --border-mid: #c8bdaa;
+  --border-strong: #1e3246;
+
+  --color-accent: #a67c52;
+  --color-main-title: #1e3246;
+  --color-h1: #1f4363;
+  --color-h2: #2e5e88;
+  --color-h3: #3a3632;
+  --color-text: #221f1b;
+  --color-muted: #625c53;
+
+  /* 语义色（低饱和学术墨色系） */
+  --color-fact: #1565c0;
+  --bg-fact: #eef2f5;
+  --border-fact: #b4c9de;
+
+  --color-author: #2e7d32;
+  --bg-author: #eef3ec;
+  --border-author: #b7ceb7;
+
+  --color-ai: #7030a0;
+  --bg-ai: #f4eff6;
+  --border-ai: #ceb8da;
+
+  --color-innov: #c65911;
+  --bg-innov: #faf0e6;
+  --border-innov: #dfbfa3;
+
+  --color-limit: #c00000;
+  --bg-limit: #f8ecea;
+  --border-limit: #deb3ae;
+
+  /* Liquid Glass tint harmony */
+  --glass-tint: #fcf9f2;
+  --background: var(--bg-page);
+  --foreground: var(--color-text);
+  --panel-bg: rgba(252, 249, 242, 0.78);
+  --panel-border: rgba(200, 189, 170, 0.65);
+  --panel-shadow: 0 10px 34px rgba(48, 38, 24, 0.08), inset 0 1px 0 rgba(255, 253, 248, 0.9);
+  --paper-shadow: 0 14px 44px rgba(48, 38, 24, 0.10);
+  --ring: #2e5e88;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'],
+.dark {
+  /* 温润暖炭墨色系 */
+  --bg-page: #181613;
+  --bg-paper: #211e1a;
+  --bg-subtle: #28241e;
+  --bg-table-header: #2e2922;
+  --bg-row-alt: #24201b;
+  --bg-row-hover: #302b24;
+
+  --border-light: rgba(237, 230, 216, 0.14);
+  --border-mid: rgba(201, 160, 114, 0.30);
+  --border-strong: #c9a072;
+
+  --color-accent: #c9a072;
+  --color-main-title: #f4eee1;
+  --color-h1: #d9e4ee;
+  --color-h2: #9bc0dc;
+  --color-h3: #e3dbcc;
+  --color-text: #ede6d8;
+  --color-muted: #a89f91;
+
+  --color-fact: #8bb9e6;
+  --bg-fact: rgba(46, 94, 136, 0.24);
+  --border-fact: rgba(139, 185, 230, 0.32);
+
+  --color-author: #8dc48f;
+  --bg-author: rgba(46, 125, 50, 0.22);
+  --border-author: rgba(141, 196, 143, 0.32);
+
+  --color-ai: #c4a0df;
+  --bg-ai: rgba(112, 48, 160, 0.24);
+  --border-ai: rgba(196, 160, 223, 0.32);
+
+  --color-innov: #e89c6a;
+  --bg-innov: rgba(198, 89, 17, 0.24);
+  --border-innov: rgba(232, 156, 106, 0.34);
+
+  --color-limit: #e68c8c;
+  --bg-limit: rgba(192, 0, 0, 0.22);
+  --border-limit: rgba(230, 140, 140, 0.32);
+
+  --glass-tint: #211e1a;
+  --background: var(--bg-page);
+  --foreground: var(--color-text);
+  --panel-bg: rgba(33, 30, 26, 0.72);
+  --panel-border: rgba(237, 230, 216, 0.14);
+  --panel-shadow: 0 14px 40px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 248, 232, 0.10);
+  --paper-shadow: 0 18px 54px rgba(0, 0, 0, 0.45);
+  --ring: #c9a072;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-page);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-page);
+    color: var(--color-text);
+    overflow-x: hidden;
+  }
+}
+
+/* Academic Typography Helpers */
+.font-editorial {
+  font-family: var(--font-serif);
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+/* Framed Academic Paper Surface (pairs harmoniously with WebGL2 Liquid Glass controls) */
+.paper-sheet {
+  background: var(--panel-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid var(--panel-border);
+  border-top: 3px solid var(--color-main-title);
+  border-radius: 18px;
+  box-shadow: var(--panel-shadow);
+}
+
+[data-theme='dark'] .paper-sheet {
+  border-top-color: var(--color-accent);
+}
+
+.paper-card {
+  background: var(--panel-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  box-shadow: var(--panel-shadow);
+  transition: transform 0.28s cubic-bezier(0.22, 1.35, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    background-color 0.2s ease;
+}
+
+.paper-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-accent);
+  box-shadow: 0 16px 40px rgba(48, 38, 24, 0.13), inset 0 1px 0 rgba(255, 253, 248, 0.95);
+}
+
+[data-theme='dark'] .paper-card-hover:hover {
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 248, 232, 0.14);
+}
+
+/* Subtle ochre-gold rule accent */
+.accent-rule {
+  height: 2px;
+  width: 44px;
+  background: linear-gradient(90deg, var(--color-accent), transparent);
+  border-radius: 2px;
+}
+
+/* Editorial Semantic Badges (warm ivory fused palette) */
+.acad-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 560;
+  line-height: 1.5;
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.acad-badge-navy {
+  background: var(--bg-fact);
+  border-color: var(--border-fact);
+  color: var(--color-fact);
+}
+
+.acad-badge-moss {
+  background: var(--bg-author);
+  border-color: var(--border-author);
+  color: var(--color-author);
+}
+
+.acad-badge-ochre {
+  background: var(--bg-innov);
+  border-color: var(--border-innov);
+  color: var(--color-innov);
+}
+
+.acad-badge-plum {
+  background: var(--bg-ai);
+  border-color: var(--border-ai);
+  color: var(--color-ai);
+}
+
+.acad-badge-crimson {
+  background: var(--bg-limit);
+  border-color: var(--border-limit);
+  color: var(--color-limit);
+}
+
+button.acad-badge {
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1), border-color 0.18s ease, background-color 0.18s ease;
+}
+
+button.acad-badge:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-accent);
+}
+
+button.acad-badge.active {
+  background: var(--color-main-title);
+  border-color: var(--color-main-title);
+  color: #fcf9f2;
+}
+
+[data-theme='dark'] button.acad-badge.active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #181613;
+}
+
+/* ==========================================================================
+   Academic Journal Prose (serif body + classic THREE-LINE TABLES 三线表)
+   ========================================================================== */
+.acad-prose {
+  font-family: var(--font-serif);
+  font-feature-settings: "kern" 1, "liga" 1;
+  font-size: 15.5px;
+  line-height: 1.82;
+  color: var(--color-text);
+}
+
+.acad-prose > :first-child {
+  margin-top: 0;
+}
+
+.acad-prose h1 {
+  margin: 0 0 18px;
+  padding-bottom: 12px;
+  font-size: 1.72em;
+  font-weight: 700;
+  color: var(--color-main-title);
+  border-bottom: 2px solid var(--color-main-title);
+  line-height: 1.3;
+}
+
+[data-theme='dark'] .acad-prose h1 {
+  border-bottom-color: var(--color-accent);
+}
+
+.acad-prose h2 {
+  margin: 1.65em 0 0.7em;
+  padding-left: 12px;
+  font-size: 1.32em;
+  font-weight: 700;
+  color: var(--color-h1);
+  border-left: 3px solid var(--color-accent);
+  line-height: 1.35;
+}
+
+.acad-prose h3 {
+  margin: 1.3em 0 0.5em;
+  font-size: 1.12em;
+  font-weight: 700;
+  color: var(--color-h2);
+}
+
+.acad-prose p {
+  margin: 0.75em 0;
+}
+
+.acad-prose strong {
+  color: var(--color-main-title);
+  font-weight: 700;
+}
+
+.acad-prose a {
+  color: var(--color-fact);
+  text-decoration: none;
+  border-bottom: 1px solid var(--border-fact);
+  transition: border-color 0.15s ease;
+}
+
+.acad-prose a:hover {
+  border-bottom-color: var(--color-fact);
+}
+
+.acad-prose blockquote {
+  margin: 16px 0;
+  padding: 12px 18px;
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--color-accent);
+  border-top: 1px solid var(--border-light);
+  border-right: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-light);
+  border-radius: 0 6px 6px 0;
+  color: var(--color-muted);
+}
+
+.acad-prose blockquote p {
+  margin: 0;
+}
+
+/* Classic Three-Line Table (学术三线表: 无竖线) */
+.acad-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0;
+  font-family: var(--font-sans);
+  font-size: 13.8px;
+  border-top: 2px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--border-strong);
+}
+
+.acad-prose thead th {
+  background: var(--bg-table-header);
+  color: var(--color-main-title);
+  font-weight: 650;
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.acad-prose tbody td {
+  padding: 9px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.acad-prose tbody tr:nth-child(even) {
+  background: var(--bg-row-alt);
+}
+
+.acad-prose tbody tr:hover {
+  background: var(--bg-row-hover);
+}
+
+.acad-prose tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.acad-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  color: var(--color-h1);
+}
+
+.acad-prose pre {
+  margin: 14px 0;
+  padding: 15px 18px;
+  border-radius: 10px;
+  background: #1e242b;
+  color: #ede6d8;
+  border: 1px solid rgba(166, 124, 82, 0.35);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.acad-prose pre code {
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+}
+
+.acad-prose img {
+  max-width: 100%;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+}
+
+.acad-prose ul,
+.acad-prose ol {
+  padding-left: 1.5em;
+}
+
+.acad-prose li {
+  margin: 4px 0;
+}
+
+.acad-prose li.task-list-item {
+  list-style: none;
+  margin-left: -1.25em;
+}
+
+.acad-prose li.task-list-item input[type='checkbox'] {
+  margin-right: 7px;
+  accent-color: var(--color-main-title);
+  vertical-align: middle;
+}
+
+.acad-prose hr {
+  border: none;
+  height: 1px;
+  margin: 26px 0;
+  background: linear-gradient(90deg, transparent, var(--border-mid), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

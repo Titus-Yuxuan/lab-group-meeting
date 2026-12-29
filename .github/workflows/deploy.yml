@@ -1,0 +1,82 @@
+name: Build & Deploy Site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # 可在仓库 Settings -> Variables 中设置 PRIVATE_MODE=true 切换为私有构建模式
+      PRIVATE_MODE: ${{ vars.PRIVATE_MODE || 'false' }}
+      SITE_BASE: ${{ vars.SITE_BASE || '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install LibreOffice & CJK fonts (for PPTX/DOCX PDF preview)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress libreoffice-writer fonts-noto-cjk fonts-wqy-zenhei
+
+      - name: Compute Office files cache key
+        id: office-key
+        run: |
+          KEY=$(find reports -type f \( -iname '*.pptx' -o -iname '*.ppt' -o -iname '*.docx' -o -iname '*.doc' \) 2>/dev/null | sort | xargs -r sha256sum | sha256sum | awk '{print $1}')
+          echo "hash=${KEY:-empty}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Office PDF preview cache
+        uses: actions/cache@v4
+        with:
+          path: docs/public/_previews
+          key: office-previews-${{ steps.office-key.outputs.hash }}
+          restore-keys: |
+            office-previews-
+
+      - name: Convert Office files, build index & React site
+        run: npm run build
+
+      - name: Upload static artifact for private self-hosting (optional)
+        if: vars.PRIVATE_MODE == 'true' && vars.SKIP_PAGES_DEPLOY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-dist-private
+          path: dist
+
+      - name: Upload GitHub Pages artifact
+        if: vars.SKIP_PAGES_DEPLOY != 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: vars.SKIP_PAGES_DEPLOY != 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

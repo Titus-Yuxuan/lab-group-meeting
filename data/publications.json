@@ -1,0 +1,41 @@
+[
+  {
+    "id": "pub-2026-01",
+    "year": 2026,
+    "type": "conference",
+    "title": "Reliable Cross-Modal Alignment under Long-Tail Distribution Shifts (Example Paper)",
+    "authors": "San Zhang, Si Li, Ming Chen",
+    "venue": "Conference on Machine Learning Systems (Example)",
+    "tags": ["Multimodal", "Robustness"],
+    "pdf": "",
+    "code": "",
+    "doi": "",
+    "bibtex": "@inproceedings{zhang2026reliable,\n  title={Reliable Cross-Modal Alignment under Long-Tail Distribution Shifts},\n  author={Zhang, San and Li, Si and Chen, Ming},\n  booktitle={Example Conference},\n  year={2026}\n}"
+  },
+  {
+    "id": "pub-2025-02",
+    "year": 2025,
+    "type": "journal",
+    "title": "Interactive Visual Diagnostics for Scientific Model Evaluation (Example Paper)",
+    "authors": "Wu Wang, Ming Chen",
+    "venue": "Journal of Intelligent Systems (Example)",
+    "tags": ["Visualization", "Evaluation"],
+    "pdf": "",
+    "code": "",
+    "doi": "",
+    "bibtex": "@article{wang2025interactive,\n  title={Interactive Visual Diagnostics for Scientific Model Evaluation},\n  author={Wang, Wu and Chen, Ming},\n  journal={Journal of Intelligent Systems},\n  year={2025}\n}"
+  },
+  {
+    "id": "pub-2024-03",
+    "year": 2024,
+    "type": "preprint",
+    "title": "Lightweight Benchmarks for Reproducible Group Meeting Audits (Example)",
+    "authors": "Si Li, Ming Chen",
+    "venue": "arXiv preprint arXiv:2400.00000",
+    "tags": ["Benchmark", "Reproducibility"],
+    "pdf": "",
+    "code": "",
+    "doi": "",
+    "bibtex": "@article{li2024lightweight,\n  title={Lightweight Benchmarks for Reproducible Group Meeting Audits},\n  author={Li, Si and Chen, Ming},\n  journal={arXiv preprint arXiv:2400.00000},\n  year={2024}\n}"
+  }
+]

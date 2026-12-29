@@ -1,0 +1,16 @@
+{
+  "title": "多模态检索近期代表性文献精读",
+  "title_en": "Paper Reading: Recent Multimodal Retrieval",
+  "speaker": "张三",
+  "speakerId": "zhang-san",
+  "date": "2026-11-18",
+  "tags": ["文献精读", "多模态"],
+  "summary": "梳理了近一年跨模态检索增强生成的三条主流技术路线，并附示例 PDF 幻灯片与对比表格。",
+  "summary_en": "Summarizes three main technical paradigms in multimodal retrieval-augmented generation with sample PDF slides.",
+  "links": [
+    {
+      "label": "arXiv 检索入口",
+      "url": "https://arxiv.org/"
+    }
+  ]
+}
