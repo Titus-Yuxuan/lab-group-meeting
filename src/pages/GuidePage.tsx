@@ -40,8 +40,8 @@ export function GuidePage() {
   const activeTab: 'guide' | 'templates' = isTemplates ? 'templates' : 'guide';
 
   const tabs: GlassTabOption<'guide' | 'templates'>[] = [
-    { value: 'guide', label: isEn ? 'How to Submit' : '保姆级提交流程' },
-    { value: 'templates', label: isEn ? 'Naming & Templates' : '目录规范与模板' },
+    { value: 'guide', label: isEn ? 'How to Submit' : '在线提交流程' },
+    { value: 'templates', label: isEn ? 'Guidelines & Templates' : '归档规范与模板' },
   ];
 
   const md = isTemplates
@@ -53,34 +53,44 @@ export function GuidePage() {
         {
           v: 'q1',
           q: 'Will my original PPTX / DOCX files be modified?',
-          a: 'Never. GitHub Actions creates a cached PDF preview copy during deployment while keeping your original file intact for download.',
+          a: 'Never. The system automatically builds a cached PDF preview copy for inline viewing while keeping your original file intact for download.',
         },
         {
           v: 'q2',
-          q: 'What if a file exceeds 25 MB or 50 MB?',
-          a: 'PR checks warn above 25 MB and block merges above 50 MB. Compress images inside PowerPoint or share large datasets/videos via external links in meta.json.',
+          q: 'What if my files exceed the 25 MB upload limit?',
+          a: 'Compress embedded images inside PowerPoint (e.g. 150 ppi), or upload large videos/datasets to a cloud drive and paste the link into the Reference Links field on the Submit page.',
         },
         {
           v: 'q3',
-          q: 'What if I am not listed in data/members.json yet?',
-          a: 'The index builder automatically creates a temporary speaker archive from your folder name. You can optionally add your profile to data/members.json in the same PR.',
+          q: 'What if my name is not in the Members list yet?',
+          a: 'No problem—just type your name on the Submit page. The website automatically creates a personal archive page for you after publishing.',
+        },
+        {
+          v: 'q4',
+          q: 'Where do I get the group submission passcode?',
+          a: 'Please contact the lab administrator to obtain the current passcode before submitting.',
         },
       ]
     : [
         {
           v: 'q1',
-          q: 'PPTX / DOCX 会被改写或丢失吗？',
-          a: '不会。GitHub Actions 仅在构建站点时使用 LibreOffice 生成缓存 PDF 预览副本，原文件完整保留并可直接下载。',
+          q: 'PPTX / DOCX 原文件会被改写或丢失吗？',
+          a: '不会。发布时系统仅自动生成缓存的 PDF 预览副本供在线浏览，你上传的原文件会完整保留并支持下载。',
         },
         {
           v: 'q2',
-          q: '文件太大被自动拦截怎么办？',
-          a: '单文件超过 25 MB 会收到黄色提醒，超过 50 MB 会阻止合并。建议在 PowerPoint 中压缩图片（150 ppi），或将大视频上传至网盘并在 meta.json 中放链接。',
+          q: '文件总大小超过 25 MB 怎么办？',
+          a: '建议在 PowerPoint 中执行「压缩图片」（150 ppi）；若包含大型视频或原始数据集，请上传至网盘并将链接填写在「提交」页的「参考链接」栏。',
         },
         {
           v: 'q3',
           q: '我的姓名还没有出现在「成员」列表怎么办？',
-          a: '完全没关系，系统会自动从汇报文件夹名识别并生成临时个人归档。如需完善个人简介，可以在 PR 中顺便编辑 data/members.json。',
+          a: '完全没关系，直接在「提交」页输入你的姓名即可，发布后系统会自动为你生成个人汇报归档页。',
+        },
+        {
+          v: 'q4',
+          q: '课题组提交口令在哪里获取？',
+          a: '请向课题组管理员获取当前口令后在「提交」页输入。',
         },
       ];
 
@@ -96,11 +106,6 @@ export function GuidePage() {
         />
 
         <div className="flex flex-wrap gap-2">
-          <GlassButton asChild size="sm" icon={<IconDownload className="h-3.5 w-3.5" />}>
-            <a href={withBase('templates/meta.json')} download="meta.json">
-              meta.json
-            </a>
-          </GlassButton>
           <GlassButton asChild size="sm" icon={<IconDownload className="h-3.5 w-3.5" />}>
             <a href={withBase('templates/notes.md')} download="notes.md">
               notes.md

@@ -1,14 +1,20 @@
-# Naming & Templates
+# Guidelines & Templates
 
-Place each report inside `reports/YYYY/YYYY-MM/YYYY-MM-DD-Speaker-Topic/`.
+When uploading through the **Submit** page, folders and metadata (`meta.json`) are generated automatically—no manual directory formatting is needed.
 
-- **Optional `meta.json`**: add `title`, `title_en`, `speaker`, `speakerId`, `date`, `tags`, `summary`, `summary_en`, and `links`.
-- **Fallback**: if `meta.json` is omitted, date, speaker, and title are parsed automatically from the folder name.
-- **File size limits**: warning at **25 MB**, hard block at **50 MB** per file.
-<script setup>
-import { withBase } from 'vitepress'
-</script>
+## Supported Formats
 
-- **Templates**:
-  - <a :href="withBase('/templates/meta.json')" download="meta.json">Download meta.json template</a>
-  - <a :href="withBase('/templates/notes.md')" download="notes.md">Download notes.md template</a>
+| Category | Extensions | Inline Preview |
+| :--- | :--- | :--- |
+| Slides / Docs | `.pdf`, `.pptx`, `.ppt`, `.docx`, `.doc` | Native PDF preview; Office files auto-generate cached PDF previews while preserving originals for download |
+| Notes / Web | `.md`, `.html`, `.htm` | Academic Markdown rendering with three-line tables; sandboxed interactive HTML preview |
+| Images / Other | `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`, `.gif`, `.csv`, `.json`, `.ipynb`, `.zip` | Inline image preview; direct download for other formats |
+
+## Size Limits
+
+- Total size per web submission: **25 MB max**.
+- For large videos or raw datasets, paste a cloud-drive URL into the **Reference Links** field instead.
+
+## Optional Notes Template
+
+- <a :href="withBase('/templates/notes.md')" download="notes.md">Download notes.md template</a>
