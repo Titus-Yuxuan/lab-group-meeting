@@ -22,7 +22,7 @@
 ```bash
 npm install
 npm run dev       # 自动扫描索引并启动本地预览
-npm run build     # 生成完整静态站点至 docs/.vitepress/dist
+npm run build     # 生成完整静态站点至 dist/
 npm run validate:all  # 本地校验全部汇报目录与 JSON
 ```
 
@@ -42,7 +42,8 @@ npm run validate:all  # 本地校验全部汇报目录与 JSON
 
 - `reports/YYYY/YYYY-MM/YYYY-MM-DD-汇报人-主题/`：组员汇报提交主目录
 - `scripts/`：Office 转换、索引构建、资源复制与 PR 校验脚本
-- `docs/`：VitePress 站点源码、双语页面与自定义 Vue 组件
+- `src/`：React 19 + Tailwind CSS v4 前端源码、暖纸白学术主题与原版 `bilalgursen/liquid-glass` WebGL2 组件
+- `docs/`：中英文提交指南 Markdown 源文及 `docs/public/` 静态资源目录（模板、构建期附件与预览缓存）
 - `.github/workflows/`：PR 检查与 Pages 自动部署工作流
 
 ## 🔒 私有模式开关（`privateMode`）
@@ -55,11 +56,11 @@ npm run validate:all  # 本地校验全部汇报目录与 JSON
 
 > **注意**：免费版 GitHub 账号不支持为 `Private` 仓库开启 GitHub Pages。切换为私有仓库后，请参考 [DEPLOY.md](DEPLOY.md) 中的私有化部署方案（GitHub Pro/Team Pages、校内服务器 Nginx 或 Cloudflare Access）。
 
-## 液态玻璃主题
+## 液态玻璃主题与设计体系
 
-主题仍使用 Vue 3 和 VitePress。运行 `npm run dev` 可在终端显示的地址预览中英文页面。主题代码位于 `docs/.vitepress/theme/`。
+当前前端已完整迁移至 **React 19 + Tailwind CSS v4 + Vite 8**，不再使用 Vue 3 或 VitePress。运行 `npm run dev` 可在终端显示的地址预览中英文页面。
 
-- 导航、组会日程和归档标签使用 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass/tree/64e81488d06060c6e5d3a4625a25d8fcf31afc0b) 的选项卡运动模型和弹簧计算。Vue 绑定在 `glass/lens.ts`，保留原有链接、下拉菜单和按钮行为。
-- 首页统计栏、按钮及选中项透镜使用 [Liquid Glass React](https://github.com/rdev/liquid-glass-react/tree/ac48eab18d1f7f444ae30002d240cae29c863a21) 的着色器贴图生成器和改写为 Vue 的 RGB 分通道折射滤镜。滤镜在 `glass/GlassOptics.vue`，浏览器挂载后才生成贴图。Chromium 系浏览器启用 SVG 背景折射，其他浏览器使用半透明磨砂样式。
-- 颜色、透明度、响应式布局和减少动态效果的适配放在 `glass.css`。首页背景在 `glass/wave.jpg`。更换图片时建议保留左侧留白。站名、简介、研究方向仍由 `site.config.mjs` 设置。
-- 保留 `docs/public/glass-notices.txt`，构建会自动将源代码的许可声明复制到发布目录。
+- **原版 WebGL2 液态玻璃组件**：`src/components/liquid-glass/` 字节级拷贝自 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)（MIT），提供 `GlassTabs`、`GlassTabBar`、`GlassButton`、`GlassButtonGroup`、`GlassCard`、`GlassSelect`、`GlassInput`、`GlassDialog`、`GlassAccordion`、`GlassBadge` 与 `GlassToaster` 等原生组件（依赖 `@ui-sdk/core`、`@ui-sdk/react`）。
+- **暖纸白学术期刊风**：配色与排版令牌集中在 `src/styles.css`（主纸面 `#FCF9F2`、外围衬底 `#F3EFE6`、墨藏蓝 `#1E3246`、典雅赭金 `#A67C52`、衬线标题与经典三线表，深色模式联动暖炭墨色系 `#181613` / `#211E1A`）。
+- **学术背景与图标**：背景画布在 `src/components/WarmAcademicBackdrop.tsx`，藏书印徽章与学术线条图标分别在 `src/components/LabSeal.tsx` 和 `src/components/AcademicIcons.tsx`。
+- **许可声明**：保留 `docs/public/glass-notices.txt`，构建时会自动复制到发布目录 `dist/`。

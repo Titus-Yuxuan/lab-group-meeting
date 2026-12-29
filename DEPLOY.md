@@ -58,4 +58,4 @@ git push -u origin main
    - `SKIP_PAGES_DEPLOY = true`
    - `SITE_BASE = /`（如部署在子路径则填 `/子路径/`）
 2. 每次合并 `main` 后，Actions 会自动构建并产出 `site-dist-private` 压缩包 Artifact（或你在本地执行 `PRIVATE_MODE=true SITE_BASE=/ npm run build`）；
-3. 将 `docs/.vitepress/dist/` 部署到校内服务器（Nginx + 校园网 IP / Basic Auth）或 Cloudflare Pages + Access 等带登录鉴权的托管平台。
+3. 将 `dist/` 部署到校内服务器（Nginx + 校园网 IP / Basic Auth）或 Cloudflare Pages + Access 等带登录鉴权的托管平台。
