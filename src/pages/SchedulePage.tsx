@@ -8,8 +8,7 @@ import { IconArrowRight, IconUpload, IconX } from '@/components/AcademicIcons';
 import { reportSummaries, type ScheduleItem } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
-import { useLiveContent } from '@/lib/content';
-import { buildWriteHeaders, getSavedAdminPasscode } from '@/lib/admin-auth';
+import { useLiveContent, type LiveScheduleItem } from '@/lib/content';
 
 interface ScheduleForm {
   date: string;
@@ -39,11 +38,13 @@ const emptyForm = (): ScheduleForm => ({
 
 export function SchedulePage() {
   const { isEn, prefix } = useApp();
-  const { isLabMember, isAdmin, authHeaders } = useAuth();
+  const { user, isLabMember, isAdmin, authHeaders } = useAuth();
   const { apiBase, schedules, loading, refreshSchedules } = useLiveContent();
 
-  const canManage = isAdmin || Boolean(getSavedAdminPasscode());
-  const canCreate = isLabMember || canManage;
+  const canCreate = isLabMember || isAdmin;
+  const canMutate = (item: LiveScheduleItem) =>
+    isAdmin || Boolean(isLabMember && user?.id && item.createdByUserId && item.createdByUserId === user.id);
+  const writeHeaders = () => ({ 'Content-Type': 'application/json', ...authHeaders() });
 
   const [status, setStatus] = useState<'all' | 'upcoming' | 'completed'>('all');
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
@@ -129,7 +130,7 @@ export function SchedulePage() {
           : `${apiBase}/schedules/${encodeURIComponent(editing!.id)}`;
       const res = await fetch(url, {
         method: modalMode === 'create' ? 'POST' : 'PATCH',
-        headers: buildWriteHeaders(authHeaders),
+        headers: writeHeaders(),
         body: JSON.stringify(form),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -151,7 +152,7 @@ export function SchedulePage() {
     if (!window.confirm(`确定删除日程「${item.title}」？`)) return;
     const res = await fetch(`${apiBase}/schedules/${encodeURIComponent(item.id)}`, {
       method: 'DELETE',
-      headers: buildWriteHeaders(authHeaders),
+      headers: writeHeaders(),
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) {
@@ -174,8 +175,8 @@ export function SchedulePage() {
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
             {isEn
-              ? 'Live schedule stored in D1. Lab members can add new sessions; admins can edit or delete.'
-              : '实时读取 D1 数据库的组会日程。课题组成员可新增日程，仅管理员可修改与删除。'}
+              ? 'Live schedule stored in D1. Lab members can add sessions and edit/delete their own; admins manage all.'
+              : '实时读取 D1 数据库的组会日程。课题组成员可新增并管理自己创建的日程，管理员可管理全部。'}
           </p>
         </div>
 
@@ -286,7 +287,7 @@ export function SchedulePage() {
                     </GlassButton>
                   ) : null}
 
-                  {canManage && (
+                  {canMutate(item) && (
                     <>
                       <button
                         type="button"

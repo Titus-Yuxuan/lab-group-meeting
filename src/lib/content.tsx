@@ -13,12 +13,23 @@ export interface LiveResourceItem {
   internal: boolean;
   sortOrder: number;
   createdBy?: string;
+  createdByUserId?: string;
+}
+
+export interface LiveScheduleItem extends ScheduleItem {
+  createdBy?: string;
+  createdByUserId?: string;
+}
+
+export interface LivePublicationItem extends PublicationItem {
+  createdBy?: string;
+  createdByUserId?: string;
 }
 
 interface LiveContentContextValue {
   apiBase: string;
-  schedules: ScheduleItem[];
-  publications: PublicationItem[];
+  schedules: LiveScheduleItem[];
+  publications: LivePublicationItem[];
   resources: LiveResourceItem[];
   loading: boolean;
   refreshSchedules: () => Promise<void>;

@@ -31,11 +31,11 @@ import { config } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
 
-type NavKey = 'home' | 'reports' | 'members' | 'schedule' | 'publications' | 'resources' | 'submit';
+type NavKey = 'home' | 'reports' | 'members' | 'schedule' | 'publications' | 'resources' | 'submit' | 'admin';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { isEn, prefix, theme, toggleTheme, toggleLocale, setSearchOpen } = useApp();
-  const { user, isMember } = useAuth();
+  const { user, isMember, isAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -48,6 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (p.startsWith('/publications')) return 'publications';
     if (p.startsWith('/resources')) return 'resources';
     if (p.startsWith('/submit') || p.startsWith('/guide')) return 'submit';
+    if (p.startsWith('/admin')) return 'admin';
     return 'home';
   }, [location.pathname]);
 
@@ -59,17 +60,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     publications: `${prefix}/publications`,
     resources: `${prefix}/resources`,
     submit: `${prefix}/submit`,
+    admin: `${prefix}/admin`,
   };
 
-  const navOptions: GlassTabOption<NavKey>[] = [
-    { value: 'home', label: isEn ? 'Home' : '首页' },
-    { value: 'reports', label: isEn ? 'Reports' : '归档' },
-    { value: 'members', label: isEn ? 'Members' : '成员' },
-    { value: 'schedule', label: isEn ? 'Schedule' : '日程' },
-    { value: 'publications', label: isEn ? 'Papers' : '成果' },
-    { value: 'resources', label: isEn ? 'Links' : '资源' },
-    { value: 'submit', label: isEn ? 'Submit' : '提交' },
-  ];
+  const navOptions = useMemo<GlassTabOption<NavKey>[]>(() => {
+    const items: GlassTabOption<NavKey>[] = [
+      { value: 'home', label: isEn ? 'Home' : '首页' },
+      { value: 'reports', label: isEn ? 'Reports' : '归档' },
+      { value: 'members', label: isEn ? 'Members' : '成员' },
+      { value: 'schedule', label: isEn ? 'Schedule' : '日程' },
+      { value: 'publications', label: isEn ? 'Papers' : '成果' },
+      { value: 'resources', label: isEn ? 'Links' : '资源' },
+      { value: 'submit', label: isEn ? 'Submit' : '提交' },
+    ];
+    if (isAdmin) {
+      items.push({ value: 'admin', label: isEn ? 'Admin' : '管理' });
+    }
+    return items;
+  }, [isEn, isAdmin]);
 
   const showRepoLink = !config.privateMode && !config.hideRepoLinks && Boolean(config.repoUrl);
 

@@ -9,6 +9,7 @@ export interface AuthUser {
   name_en: string;
   role: string;
   is_admin: boolean;
+  is_super_admin: boolean;
   is_lab_member: boolean;
   year: string;
   focus: string;
@@ -33,7 +34,16 @@ interface AuthContextValue {
   canUpload: boolean;
   isGuest: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  updateProfile: (payload: {
+    name_en?: string;
+    focus?: string;
+    homepage?: string;
+    bio?: string;
+    current_password?: string;
+    new_password?: string;
+  }) => Promise<{ ok: boolean; error?: string; message?: string }>;
   register: (payload: {
     name: string;
     student_id: string;
@@ -227,8 +237,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, [token]);
 
+  const updateProfile = useCallback(
+    async (payload: {
+      name_en?: string;
+      focus?: string;
+      homepage?: string;
+      bio?: string;
+      current_password?: string;
+      new_password?: string;
+    }) => {
+      if (!apiBase || !token) return { ok: false, error: '请先登录。' };
+      try {
+        const res = await fetch(`${apiBase}/auth/profile`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          user?: AuthUser;
+          message?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.ok) {
+          return { ok: false, error: data.error || '保存失败，请重试。' };
+        }
+        if (data.user) setUser(data.user);
+        return { ok: true, message: data.message };
+      } catch {
+        return { ok: false, error: '网络连接失败，请重试。' };
+      }
+    },
+    [apiBase, token],
+  );
+
   const isMember = Boolean(user && user.status === 'approved');
-  const isLabMember = Boolean(isMember && user?.is_lab_member);
+  const isAdmin = Boolean(isMember && (user?.is_admin || user?.is_super_admin));
+  const isSuperAdmin = Boolean(isMember && user?.is_super_admin);
+  const isLabMember = Boolean(isMember && (user?.is_lab_member || isAdmin));
   const canViewFull = isMember;
   const canDownload = isLabMember;
   const canUpload = isLabMember;
@@ -247,8 +293,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         canDownload,
         canUpload,
         isGuest,
-        isAdmin: Boolean(user && user.is_admin),
+        isAdmin,
+        isSuperAdmin,
         login,
+        updateProfile,
         register,
         logout,
         enterGuestMode,

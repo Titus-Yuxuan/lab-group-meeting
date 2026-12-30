@@ -8,7 +8,6 @@ import { withBase } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
 import { useLiveContent, type LiveResourceItem } from '@/lib/content';
-import { buildWriteHeaders, getSavedAdminPasscode } from '@/lib/admin-auth';
 
 interface ResForm {
   category: string;
@@ -28,11 +27,13 @@ const emptyRes = (): ResForm => ({
 
 export function ResourcesPage() {
   const { isEn } = useApp();
-  const { isLabMember, isAdmin, authHeaders } = useAuth();
+  const { user, isLabMember, isAdmin, authHeaders } = useAuth();
   const { apiBase, resources, loading, refreshResources } = useLiveContent();
 
-  const canManage = isAdmin || Boolean(getSavedAdminPasscode());
-  const canCreate = isLabMember || canManage;
+  const canCreate = isLabMember || isAdmin;
+  const canMutate = (item: LiveResourceItem) =>
+    isAdmin || Boolean(isLabMember && user?.id && item.createdByUserId && item.createdByUserId === user.id);
+  const writeHeaders = () => ({ 'Content-Type': 'application/json', ...authHeaders() });
 
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [editing, setEditing] = useState<LiveResourceItem | null>(null);
@@ -86,7 +87,7 @@ export function ResourcesPage() {
           : `${apiBase}/resources/${encodeURIComponent(editing!.id)}`;
       const res = await fetch(url, {
         method: modalMode === 'create' ? 'POST' : 'PATCH',
-        headers: buildWriteHeaders(authHeaders),
+        headers: writeHeaders(),
         body: JSON.stringify(form),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -108,7 +109,7 @@ export function ResourcesPage() {
     if (!window.confirm(`确定删除资源「${item.title}」？`)) return;
     const res = await fetch(`${apiBase}/resources/${encodeURIComponent(item.id)}`, {
       method: 'DELETE',
-      headers: buildWriteHeaders(authHeaders),
+      headers: writeHeaders(),
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) {
@@ -131,8 +132,8 @@ export function ResourcesPage() {
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
             {isEn
-              ? 'Live resources stored in D1. Lab members can add links; admins can edit or delete.'
-              : '实时读取 D1 数据库的模板与工具链接。课题组成员可新增，仅管理员可删改。'}
+              ? 'Live resources stored in D1. Lab members can add links and edit/delete their own; admins manage all.'
+              : '实时读取 D1 数据库的模板与工具链接。课题组成员可新增并管理自己的条目，管理员可管理全部。'}
           </p>
         </div>
 
@@ -179,7 +180,7 @@ export function ResourcesPage() {
                       <span className={`acad-badge ${item.internal ? 'acad-badge-moss' : 'acad-badge-navy'}`}>
                         {item.internal ? (isEn ? 'Template' : '本地模板') : isEn ? 'External' : '外部链接'}
                       </span>
-                      {canManage && (
+                      {canMutate(item) && (
                         <>
                           <button type="button" onClick={() => openEdit(item)} className="acad-badge acad-badge-navy cursor-pointer">
                             编辑

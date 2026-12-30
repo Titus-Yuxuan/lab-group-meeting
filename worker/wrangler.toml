@@ -19,6 +19,6 @@ database_name = "lab-auth-db"
 database_id = "fcb39f0c-3b0d-4017-8366-0de5556c235b"
 
 # 敏感配置请通过 `npx wrangler secret put <NAME>` 加密写入，绝不要写进本文件！
-# 必需 Secrets:
-#   - GITHUB_TOKEN     (Fine-grained PAT, 仅授权本仓库 Contents: RW + Pull requests: RW)
-#   - SUBMIT_PASSCODE  (课题组内部提交口令，组员在 /submit 页面输入)
+# 必需 Secret:
+#   - GITHUB_TOKEN  (Fine-grained PAT, 仅授权本仓库 Contents: RW + Pull requests: RW)
+# 权限完全基于 D1 `users` 表的 `is_admin` / `is_super_admin` 属性，不再使用口令解锁。

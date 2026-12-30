@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   name_en TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT 'Master',
   is_admin INTEGER NOT NULL DEFAULT 0,
+  is_super_admin INTEGER NOT NULL DEFAULT 0,
   is_lab_member INTEGER NOT NULL DEFAULT 1,
   year TEXT NOT NULL DEFAULT '',
   focus TEXT NOT NULL DEFAULT '',
@@ -43,6 +44,7 @@ CREATE TABLE IF NOT EXISTS schedules (
   notes TEXT NOT NULL DEFAULT '',
   notes_en TEXT NOT NULL DEFAULT '',
   created_by TEXT NOT NULL DEFAULT '',
+  created_by_user_id TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
 
@@ -59,6 +61,7 @@ CREATE TABLE IF NOT EXISTS publications (
   doi TEXT NOT NULL DEFAULT '',
   bibtex TEXT NOT NULL DEFAULT '',
   created_by TEXT NOT NULL DEFAULT '',
+  created_by_user_id TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
 
@@ -74,6 +77,7 @@ CREATE TABLE IF NOT EXISTS resources (
   internal INTEGER NOT NULL DEFAULT 0,
   sort_order INTEGER NOT NULL DEFAULT 100,
   created_by TEXT NOT NULL DEFAULT '',
+  created_by_user_id TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
 

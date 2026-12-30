@@ -8,8 +8,7 @@ import { IconCheck, IconCopy, IconExternal, IconSearch, IconX } from '@/componen
 import type { PublicationItem } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
-import { useLiveContent } from '@/lib/content';
-import { buildWriteHeaders, getSavedAdminPasscode } from '@/lib/admin-auth';
+import { useLiveContent, type LivePublicationItem } from '@/lib/content';
 
 interface PubForm {
   year: string;
@@ -39,11 +38,13 @@ const emptyPub = (): PubForm => ({
 
 export function PublicationsPage() {
   const { isEn } = useApp();
-  const { isLabMember, isAdmin, authHeaders } = useAuth();
+  const { user, isLabMember, isAdmin, authHeaders } = useAuth();
   const { apiBase, publications, loading, refreshPublications } = useLiveContent();
 
-  const canManage = isAdmin || Boolean(getSavedAdminPasscode());
-  const canCreate = isLabMember || canManage;
+  const canCreate = isLabMember || isAdmin;
+  const canMutate = (p: LivePublicationItem) =>
+    isAdmin || Boolean(isLabMember && user?.id && p.createdByUserId && p.createdByUserId === user.id);
+  const writeHeaders = () => ({ 'Content-Type': 'application/json', ...authHeaders() });
 
   const [keyword, setKeyword] = useState('');
   const [year, setYear] = useState('__all__');
@@ -147,7 +148,7 @@ export function PublicationsPage() {
           : `${apiBase}/publications/${encodeURIComponent(editing!.id)}`;
       const res = await fetch(url, {
         method: modalMode === 'create' ? 'POST' : 'PATCH',
-        headers: buildWriteHeaders(authHeaders),
+        headers: writeHeaders(),
         body: JSON.stringify({ ...form, year: Number(form.year) || new Date().getFullYear() }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -169,7 +170,7 @@ export function PublicationsPage() {
     if (!window.confirm(`确定删除成果「${p.title}」？`)) return;
     const res = await fetch(`${apiBase}/publications/${encodeURIComponent(p.id)}`, {
       method: 'DELETE',
-      headers: buildWriteHeaders(authHeaders),
+      headers: writeHeaders(),
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) {
@@ -192,8 +193,8 @@ export function PublicationsPage() {
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
             {isEn
-              ? 'Live publications stored in D1. Lab members can add new papers; admins can edit or delete.'
-              : '实时展示课题组论文与预印本，支持一键复制 BibTeX。课题组成员可新增，仅管理员可删改。'}
+              ? 'Live publications stored in D1. Lab members can add papers and edit/delete their own; admins manage all.'
+              : '实时展示课题组论文与预印本，支持一键复制 BibTeX。课题组成员可新增并管理自己的条目，管理员可管理全部。'}
           </p>
         </div>
 
@@ -290,7 +291,7 @@ export function PublicationsPage() {
                   )}
                 </div>
 
-                {canManage && (
+                {canMutate(p) && (
                   <div className="flex gap-1.5">
                     <button type="button" onClick={() => openEdit(p)} className="acad-badge acad-badge-navy cursor-pointer">
                       编辑

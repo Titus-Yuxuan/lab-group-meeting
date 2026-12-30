@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
@@ -6,6 +6,7 @@ import { toast } from '@/components/liquid-glass/glass-toast';
 import { IconCheck, IconScholars, IconShield } from '@/components/AcademicIcons';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
+import { useLiveMembers } from '@/lib/members';
 
 const ROLE_OPTIONS = [
   { value: 'PhD', zh: '博士研究生', en: 'Ph.D. Student' },
@@ -18,7 +19,8 @@ const ROLE_OPTIONS = [
 
 export function AuthPage() {
   const { isEn, prefix } = useApp();
-  const { user, isMember, login, register, logout, enterGuestMode } = useAuth();
+  const { user, isMember, isLabMember, isAdmin, isSuperAdmin, login, updateProfile, register, logout, enterGuestMode } = useAuth();
+  const { refreshMembers } = useLiveMembers();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -39,7 +41,7 @@ export function AuthPage() {
   const [password2, setPassword2] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [role, setRole] = useState<string>('Master');
-  const [isLabMember, setIsLabMember] = useState<boolean>(true);
+  const [isLabMemberFlag, setIsLabMemberFlag] = useState<boolean>(true);
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [focus, setFocus] = useState('');
   const [homepage, setHomepage] = useState('');
@@ -48,6 +50,26 @@ export function AuthPage() {
   const [regError, setRegError] = useState('');
   const [regField, setRegField] = useState('');
   const [regSuccess, setRegSuccess] = useState('');
+
+  // Own profile editing state
+  const [pNameEn, setPNameEn] = useState('');
+  const [pFocus, setPFocus] = useState('');
+  const [pHomepage, setPHomepage] = useState('');
+  const [pBio, setPBio] = useState('');
+  const [curPass, setCurPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [newPass2, setNewPass2] = useState('');
+  const [pSaving, setPSaving] = useState(false);
+  const [pError, setPError] = useState('');
+
+  useEffect(() => {
+    if (user) {
+      setPNameEn(user.name_en || '');
+      setPFocus(user.focus || '');
+      setPHomepage(user.homepage || '');
+      setPBio(user.bio || '');
+    }
+  }, [user]);
 
   const tabOptions: GlassTabOption<'login' | 'register'>[] = [
     { value: 'login', label: isEn ? 'Member Sign In' : '成员登录' },
@@ -69,7 +91,7 @@ export function AuthPage() {
       return;
     }
     toast.success(isEn ? 'Signed in' : '登录成功', {
-      description: isEn ? 'Download & upload permissions enabled.' : '已解锁下载与汇报上传权限。',
+      description: isEn ? 'Permissions updated.' : '已切换为成员账号权限。',
     });
     const next = searchParams.get('next');
     navigate(next && next.startsWith('/') ? next : `${prefix}/`);
@@ -81,28 +103,17 @@ export function AuthPage() {
     setRegField('');
     setRegSuccess('');
 
-    if (!name.trim()) {
-      setRegError(isEn ? 'Name is required.' : '请填写姓名。');
-      return;
-    }
+    if (!name.trim()) return setRegError(isEn ? 'Name is required.' : '请填写姓名。');
     if (!studentId.trim()) {
       setRegError(isEn ? 'Student ID is required.' : '请填写学号。');
-      setRegField('student_id');
-      return;
+      return setRegField('student_id');
     }
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setRegError(isEn ? 'Please enter a valid email.' : '请填写有效的邮箱地址。');
-      setRegField('email');
-      return;
+      return setRegField('email');
     }
-    if (password.length < 6) {
-      setRegError(isEn ? 'Password must be at least 6 characters.' : '登录密码至少需要 6 位字符。');
-      return;
-    }
-    if (password !== password2) {
-      setRegError(isEn ? 'Passwords do not match.' : '两次输入的密码不一致。');
-      return;
-    }
+    if (password.length < 6) return setRegError(isEn ? 'Password must be at least 6 characters.' : '登录密码至少需要 6 位字符。');
+    if (password !== password2) return setRegError(isEn ? 'Passwords do not match.' : '两次输入的密码不一致。');
 
     setRegLoading(true);
     const res = await register({
@@ -112,7 +123,7 @@ export function AuthPage() {
       password,
       name_en: nameEn.trim(),
       role,
-      is_lab_member: isLabMember,
+      is_lab_member: isLabMemberFlag,
       year: year.trim(),
       focus: focus.trim(),
       homepage: homepage.trim(),
@@ -122,16 +133,10 @@ export function AuthPage() {
 
     if (!res.ok) {
       setRegError(res.error || (isEn ? 'Registration failed.' : '注册失败。'));
-      setRegField(res.field || '');
-      return;
+      return setRegField(res.field || '');
     }
 
-    setRegSuccess(
-      res.message ||
-        (isEn
-          ? 'Application submitted. Please wait for admin approval before signing in.'
-          : '注册申请已提交！请等待管理员审核通过后再正式登录。'),
-    );
+    setRegSuccess(res.message || (isEn ? 'Application submitted. Wait for admin approval.' : '注册申请已提交！请等待管理员审核通过后再正式登录。'));
     toast.success(isEn ? 'Application Submitted' : '注册申请已提交');
     setName('');
     setStudentId('');
@@ -139,10 +144,38 @@ export function AuthPage() {
     setPassword('');
     setPassword2('');
     setNameEn('');
-    setIsLabMember(true);
+    setIsLabMemberFlag(true);
     setFocus('');
     setHomepage('');
     setBio('');
+  };
+
+  const onSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPError('');
+    if (newPass) {
+      if (newPass.length < 6) return setPError('新密码至少需要 6 位字符。');
+      if (newPass !== newPass2) return setPError('两次输入的新密码不一致。');
+      if (!curPass) return setPError('修改密码需要填写当前密码。');
+    }
+    setPSaving(true);
+    const res = await updateProfile({
+      name_en: pNameEn.trim(),
+      focus: pFocus.trim(),
+      homepage: pHomepage.trim(),
+      bio: pBio.trim(),
+      ...(newPass ? { current_password: curPass, new_password: newPass } : {}),
+    });
+    setPSaving(false);
+    if (!res.ok) {
+      setPError(res.error || '保存失败。');
+      return;
+    }
+    setCurPass('');
+    setNewPass('');
+    setNewPass2('');
+    toast.success(isEn ? 'Profile saved' : '个人资料已保存');
+    await refreshMembers();
   };
 
   const onGuest = () => {
@@ -152,38 +185,43 @@ export function AuthPage() {
 
   if (isMember && user) {
     return (
-      <div className="mx-auto max-w-[600px] space-y-6 pt-6">
-        <div className="paper-sheet space-y-5 p-7 sm:p-9">
-          <div className="flex items-center gap-3">
-            <span
-              className="flex h-10 w-10 items-center justify-center rounded-full text-white"
-              style={{ backgroundColor: 'var(--color-proof)' }}
-            >
-              <IconCheck className="h-5 w-5" />
-            </span>
-            <div>
-              <h1 className="font-editorial text-2xl font-bold" style={{ color: 'var(--color-main-title)' }}>
-                {isEn ? `Welcome, ${user.name}` : `已登录：${user.name}`}
-              </h1>
-              <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                {user.email} · {user.student_id}
-              </div>
+      <div className="mx-auto max-w-[740px] space-y-6 pt-4">
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--border-mid)' }}>
+          <div>
+            <div className="text-[11px] font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--color-accent)' }}>
+              {isEn ? 'Account Center' : '个人中心'}
+            </div>
+            <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.4vw,2.4rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
+              {isEn ? `Hello, ${user.name}` : `你好，${user.name}`}
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--color-muted)' }}>
+              <span className="font-mono">{user.student_id}</span>
+              <span>·</span>
+              <span className="font-mono">{user.email}</span>
+              {isSuperAdmin ? (
+                <span className="acad-badge acad-badge-ochre">超级管理员</span>
+              ) : isAdmin ? (
+                <span className="acad-badge acad-badge-navy">管理员</span>
+              ) : isLabMember ? (
+                <span className="acad-badge acad-badge-moss">课题组成员</span>
+              ) : (
+                <span className="acad-badge">非课题组成员</span>
+              )}
             </div>
           </div>
 
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--color-body)' }}>
-            {isEn
-              ? 'You have full member access to browse, download files, and submit reports without a separate passcode. Each member binds one unique email; contact an admin to change it.'
-              : '你已解锁完整成员权限，可在线预览、下载原文件并直接上传汇报（无需再输口令）。每人仅绑定一个邮箱，如需更改请联系管理员。'}
-          </p>
-
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            <GlassButton asChild material="tinted" size="sm" className="bg-[#1E3246] text-[#FCF9F2]">
-              <Link to={`${prefix}/submit`}>{isEn ? 'Submit Report' : '去上传汇报'}</Link>
-            </GlassButton>
-            <GlassButton asChild size="sm">
-              <Link to={`${prefix}/reports/`}>{isEn ? 'Browse Archive' : '浏览归档'}</Link>
-            </GlassButton>
+          <div className="flex flex-wrap gap-2">
+            {isAdmin && (
+              <GlassButton
+                asChild
+                size="sm"
+                material="tinted"
+                className="bg-[#1E3246] text-[#FCF9F2]"
+                icon={<IconShield className="h-3.5 w-3.5" />}
+              >
+                <Link to={`${prefix}/admin`}>{isEn ? 'Admin Console' : '进入管理后台'}</Link>
+              </GlassButton>
+            )}
             <GlassButton
               size="sm"
               onClick={async () => {
@@ -194,7 +232,82 @@ export function AuthPage() {
               {isEn ? 'Sign Out' : '退出登录'}
             </GlassButton>
           </div>
-        </div>
+        </header>
+
+        <form onSubmit={onSaveProfile} className="paper-sheet space-y-5 p-6 sm:p-9">
+          <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-light)' }}>
+            <h2 className="font-editorial text-lg font-bold" style={{ color: 'var(--color-main-title)' }}>
+              {isEn ? 'Personal Profile' : '编辑个人资料'}
+            </h2>
+            <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+              {isEn ? 'Name, ID & email can only be changed by an admin' : '姓名、学号与绑定邮箱如需更改请联系管理员'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>
+                {isEn ? 'English Name / Pinyin' : '英文名 / 拼音'}
+              </label>
+              <GlassInput value={pNameEn} onValueChange={setPNameEn} placeholder="e.g. Ming Zhang" className="w-full" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>
+                {isEn ? 'Research Interests (comma-separated)' : '研究方向（逗号分隔）'}
+              </label>
+              <GlassInput value={pFocus} onValueChange={setPFocus} placeholder="多模态学习, 可信 AI" className="w-full" />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>
+              {isEn ? 'Personal Homepage' : '个人主页'}
+            </label>
+            <GlassInput value={pHomepage} onValueChange={setPHomepage} placeholder="https://..." className="w-full" />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>
+              {isEn ? 'Short Bio' : '个人简介'}
+            </label>
+            <textarea
+              value={pBio}
+              onChange={(e) => setPBio(e.target.value)}
+              rows={3}
+              className="w-full resize-y rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+              style={{ backgroundColor: 'var(--bg-soft)', borderColor: 'var(--border-mid)', color: 'var(--color-body)' }}
+            />
+          </div>
+
+          <div className="space-y-4 border-t pt-4" style={{ borderColor: 'var(--border-light)' }}>
+            <div className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>
+              {isEn ? 'Change Password (leave blank to keep current)' : '修改登录密码（不改请留空）'}
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <GlassInput type="password" value={curPass} onValueChange={setCurPass} placeholder="当前密码" className="w-full" />
+              <GlassInput type="password" value={newPass} onValueChange={setNewPass} placeholder="新密码（≥6位）" className="w-full" />
+              <GlassInput type="password" value={newPass2} onValueChange={setNewPass2} placeholder="确认新密码" className="w-full" />
+            </div>
+          </div>
+
+          {pError && (
+            <div className="rounded-xl border px-4 py-3 text-sm" style={{ backgroundColor: 'var(--bg-limit)', borderColor: 'var(--border-limit)', color: 'var(--color-limit)' }}>
+              {pError}
+            </div>
+          )}
+
+          <div className="flex justify-end pt-1">
+            <GlassButton
+              type="submit"
+              size="md"
+              material="tinted"
+              disabled={pSaving}
+              className="bg-[#1E3246] text-[#FCF9F2]"
+            >
+              {pSaving ? '保存中...' : '保存个人资料'}
+            </GlassButton>
+          </div>
+        </form>
       </div>
     );
   }
@@ -202,16 +315,10 @@ export function AuthPage() {
   return (
     <div className="mx-auto max-w-[680px] space-y-6 pt-3">
       <header className="border-b pb-5" style={{ borderColor: 'var(--border-mid)' }}>
-        <div
-          className="text-[11px] font-semibold tracking-[0.14em] uppercase"
-          style={{ color: 'var(--color-accent)' }}
-        >
+        <div className="text-[11px] font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--color-accent)' }}>
           {isEn ? 'Lab Member Portal' : '课题组身份认证'}
         </div>
-        <h1
-          className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.5rem)] font-bold"
-          style={{ color: 'var(--color-main-title)' }}
-        >
+        <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.5rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
           {isEn ? 'Sign In or Apply' : '成员登录 / 注册申请'}
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
@@ -251,51 +358,23 @@ export function AuthPage() {
             <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
               {isEn ? 'Bound Email *' : '绑定邮箱 *'}
             </label>
-            <GlassInput
-              type="email"
-              value={loginEmail}
-              onValueChange={setLoginEmail}
-              placeholder="name@example.edu"
-              className="w-full"
-            />
+            <GlassInput type="email" value={loginEmail} onValueChange={setLoginEmail} placeholder="name@example.edu" className="w-full" />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
               {isEn ? 'Password *' : '登录密码 *'}
             </label>
-            <GlassInput
-              type="password"
-              value={loginPassword}
-              onValueChange={setLoginPassword}
-              placeholder={isEn ? 'Enter your password' : '输入注册时设置的密码'}
-              className="w-full"
-            />
+            <GlassInput type="password" value={loginPassword} onValueChange={setLoginPassword} placeholder={isEn ? 'Enter your password' : '输入注册时设置的密码'} className="w-full" />
           </div>
 
           {loginError && (
-            <div
-              className="rounded-xl border px-4 py-3 text-sm"
-              style={{
-                backgroundColor: 'var(--bg-limit)',
-                borderColor: 'var(--border-limit)',
-                color: 'var(--color-limit)',
-              }}
-            >
+            <div className="rounded-xl border px-4 py-3 text-sm" style={{ backgroundColor: 'var(--bg-limit)', borderColor: 'var(--border-limit)', color: 'var(--color-limit)' }}>
               {loginError}
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <Link
-              to={`${prefix}/admin`}
-              className="inline-flex items-center gap-1.5 text-xs underline underline-offset-4 hover:text-[var(--color-main-title)]"
-              style={{ color: 'var(--color-muted)' }}
-            >
-              <IconShield className="h-3.5 w-3.5" />
-              {isEn ? 'Admin Review Console' : '管理员审核入口'}
-            </Link>
-
+          <div className="flex justify-end pt-1">
             <GlassButton
               type="submit"
               size="lg"
@@ -309,28 +388,14 @@ export function AuthPage() {
         </form>
       ) : (
         <form onSubmit={onRegister} className="paper-sheet space-y-5 p-6 sm:p-9">
-          <div
-            className="rounded-xl border px-4 py-3 text-[13px] leading-relaxed"
-            style={{
-              backgroundColor: 'var(--bg-fact)',
-              borderColor: 'var(--border-fact)',
-              color: 'var(--color-h1)',
-            }}
-          >
+          <div className="rounded-xl border px-4 py-3 text-[13px] leading-relaxed" style={{ backgroundColor: 'var(--bg-fact)', borderColor: 'var(--border-fact)', color: 'var(--color-h1)' }}>
             {isEn
               ? 'Each person can bind only one email and one student ID. Duplicate IDs or emails are rejected automatically. To change your email later, contact the admin.'
               : '每人仅限绑定一个邮箱与一个学号（作为唯一身份依据，系统自动查重）；审核通过后方可登录。如需更改绑定邮箱请联系管理员。'}
           </div>
 
           {regSuccess && (
-            <div
-              className="rounded-xl border px-4 py-3.5 text-sm leading-relaxed"
-              style={{
-                backgroundColor: 'var(--bg-proof)',
-                borderColor: 'var(--border-proof)',
-                color: 'var(--color-main-title)',
-              }}
-            >
+            <div className="rounded-xl border px-4 py-3.5 text-sm leading-relaxed" style={{ backgroundColor: 'var(--bg-proof)', borderColor: 'var(--border-proof)', color: 'var(--color-main-title)' }}>
               <div className="flex items-center gap-2 font-semibold">
                 <IconCheck className="h-4 w-4" />
                 {regSuccess}
@@ -363,9 +428,7 @@ export function AuthPage() {
                 className="w-full"
               />
               {regField === 'student_id' && regError && (
-                <div className="text-xs font-semibold" style={{ color: 'var(--color-limit)' }}>
-                  {regError}
-                </div>
+                <div className="text-xs font-semibold" style={{ color: 'var(--color-limit)' }}>{regError}</div>
               )}
             </div>
           </div>
@@ -389,9 +452,7 @@ export function AuthPage() {
                 className="w-full"
               />
               {regField === 'email' && regError && (
-                <div className="text-xs font-semibold" style={{ color: 'var(--color-limit)' }}>
-                  {regError}
-                </div>
+                <div className="text-xs font-semibold" style={{ color: 'var(--color-limit)' }}>{regError}</div>
               )}
             </div>
 
@@ -428,8 +489,8 @@ export function AuthPage() {
                 <input
                   type="radio"
                   name="is_lab_member"
-                  checked={isLabMember}
-                  onChange={() => setIsLabMember(true)}
+                  checked={isLabMemberFlag}
+                  onChange={() => setIsLabMemberFlag(true)}
                   className="h-4 w-4 cursor-pointer accent-[#1E3246]"
                 />
                 <span>{isEn ? 'Yes' : '是'}</span>
@@ -438,8 +499,8 @@ export function AuthPage() {
                 <input
                   type="radio"
                   name="is_lab_member"
-                  checked={!isLabMember}
-                  onChange={() => setIsLabMember(false)}
+                  checked={!isLabMemberFlag}
+                  onChange={() => setIsLabMemberFlag(false)}
                   className="h-4 w-4 cursor-pointer accent-[#1E3246]"
                 />
                 <span>{isEn ? 'No' : '否'}</span>
@@ -497,23 +558,12 @@ export function AuthPage() {
               rows={2}
               placeholder={isEn ? 'One sentence about your research focus.' : '一句话介绍你的研究方向。'}
               className="w-full resize-y rounded-xl border px-3.5 py-2.5 text-sm outline-none"
-              style={{
-                backgroundColor: 'var(--bg-soft)',
-                borderColor: 'var(--border-mid)',
-                color: 'var(--color-body)',
-              }}
+              style={{ backgroundColor: 'var(--bg-soft)', borderColor: 'var(--border-mid)', color: 'var(--color-body)' }}
             />
           </div>
 
           {regError && !regField && (
-            <div
-              className="rounded-xl border px-4 py-3 text-sm"
-              style={{
-                backgroundColor: 'var(--bg-limit)',
-                borderColor: 'var(--border-limit)',
-                color: 'var(--color-limit)',
-              }}
-            >
+            <div className="rounded-xl border px-4 py-3 text-sm" style={{ backgroundColor: 'var(--bg-limit)', borderColor: 'var(--border-limit)', color: 'var(--color-limit)' }}>
               {regError}
             </div>
           )}
@@ -527,13 +577,7 @@ export function AuthPage() {
               className="bg-[#1E3246] text-[#FCF9F2]"
               icon={<IconScholars className="h-4 w-4" />}
             >
-              {regLoading
-                ? isEn
-                  ? 'Submitting...'
-                  : '正在提交...'
-                : isEn
-                  ? 'Submit Registration'
-                  : '提交注册申请'}
+              {regLoading ? (isEn ? 'Submitting...' : '正在提交...') : isEn ? 'Submit Registration' : '提交注册申请'}
             </GlassButton>
           </div>
         </form>
