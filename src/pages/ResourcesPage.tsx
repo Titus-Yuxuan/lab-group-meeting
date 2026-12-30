@@ -130,11 +130,6 @@ export function ResourcesPage() {
           <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.6rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
             {isEn ? 'Resources & Links' : '常用资源与工具链接'}
           </h1>
-          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-            {isEn
-              ? 'Live resources stored in D1. Lab members can add links and edit/delete their own; admins manage all.'
-              : '实时读取 D1 数据库的模板与工具链接。课题组成员可新增并管理自己的条目，管理员可管理全部。'}
-          </p>
         </div>
 
         {canCreate && (

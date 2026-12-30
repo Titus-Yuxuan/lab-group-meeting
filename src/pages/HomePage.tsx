@@ -416,9 +416,7 @@ export function HomePage() {
               {isEn ? 'Internal Reports & Schedule' : '内部组会汇报与近期安排'}
             </h2>
             <p className="mx-auto max-w-md text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-              {isEn
-                ? 'Sign in with an approved account to view meeting reports, slides, schedules, and internal resources.'
-                : '登录已通过审核的账号后，即可查看最新组会汇报、幻灯片、近期日程与内部资源。'}
+              {isEn ? 'Sign in to view more content.' : '登录以查看更多内容'}
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3 pt-1">

@@ -81,20 +81,6 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
       {/* PDF or CI-converted Office PDF */}
       {(file.previewKind === 'pdf' || file.previewKind === 'office-pdf') && (
         <div>
-          {file.previewKind === 'office-pdf' && (
-            <div
-              className="border-b px-5 py-2.5 text-xs"
-              style={{
-                backgroundColor: 'var(--bg-fact)',
-                borderColor: 'var(--border-fact)',
-                color: 'var(--color-h1)',
-              }}
-            >
-              {isEn
-                ? 'Showing auto-converted PDF preview via LibreOffice CI. Click "Download Original" for the editable Office file.'
-                : '当前展示由 GitHub Actions 自动转换的 PDF 预览副本，如需编辑请点击右上角「下载原文件」。'}
-            </div>
-          )}
           <div className="p-3 sm:p-4" style={{ backgroundColor: 'var(--bg-row-alt)' }}>
             <iframe
               src={iframeUrl}
@@ -158,18 +144,6 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
       {/* Sandboxed HTML */}
       {file.previewKind === 'html' && (
         <div>
-          <div
-            className="border-b px-5 py-2.5 text-xs"
-            style={{
-              backgroundColor: 'var(--bg-innov)',
-              borderColor: 'var(--border-innov)',
-              color: 'var(--color-innov)',
-            }}
-          >
-            {isEn
-              ? 'Running inside an isolated sandbox iframe (allow-scripts allow-downloads).'
-              : '此 HTML 文件在独立沙箱 iframe 中安全运行（allow-scripts allow-downloads），隔离主站样式与数据。'}
-          </div>
           <div className="p-3 sm:p-4" style={{ backgroundColor: 'var(--bg-row-alt)' }}>
             <iframe
               src={previewUrl || undefined}
@@ -219,8 +193,8 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
           <p className="mx-auto mt-2 mb-6 max-w-lg text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
             {file.previewKind === 'office-pending'
               ? isEn
-                ? 'LibreOffice was not detected locally. GitHub Actions automatically converts PPTX/DOCX to cached PDF previews upon deployment.'
-                : '当前构建环境未检测到 LibreOffice，暂未生成 PDF 预览副本。推送至 GitHub 后，Actions 会自动安装 LibreOffice 与中文字体并生成缓存预览。'
+                ? 'LibreOffice was not detected in the current build environment, so no PDF preview copy has been generated yet.'
+                : '当前构建环境未检测到 LibreOffice，暂未生成 PDF 预览副本。'
               : isEn
                 ? 'Please download the original file to inspect it locally.'
                 : '请点击下方按钮下载原文件后使用本地软件打开。'}

@@ -487,11 +487,6 @@ export function SubmitPage() {
               );
             })}
           </select>
-          <p className="m-0 text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
-            {isEn
-              ? 'When linked, the report title is locked to that meeting’s title and will appear inside its “View Report” section after merge.'
-              : '选择后汇报标题将自动锁定为该日程名称；审核合并后，文档会出现在该次组会的「查看汇报」中。'}
-          </p>
         </label>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -512,11 +507,6 @@ export function SubmitPage() {
                 color: 'var(--color-main-title)',
               }}
             />
-            <p className="m-0 text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
-              {isEn
-                ? 'Automatically set to today (Beijing Time) and cannot be modified.'
-                : '默认当天（北京时间），不可修改（服务端同步校验）。'}
-            </p>
           </label>
 
           <label className="block space-y-1.5">
@@ -536,11 +526,6 @@ export function SubmitPage() {
                 color: 'var(--color-main-title)',
               }}
             />
-            <p className="m-0 text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
-              {isEn
-                ? 'Automatically archived under your signed-in account and cannot be modified.'
-                : '默认归档至您本人名下，不可修改（服务端同步校验）。'}
-            </p>
           </label>
         </div>
 

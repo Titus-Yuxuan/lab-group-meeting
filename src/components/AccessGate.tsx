@@ -42,11 +42,6 @@ export function AccessGate({
           <h1 className="font-editorial text-2xl font-bold" style={{ color: 'var(--color-main-title)' }}>
             {isEn ? 'Sign In Required' : '请先登录后查看'}
           </h1>
-          <p className="mx-auto max-w-md text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-            {isEn
-              ? 'Guests may browse the Members directory and Publications list only. Please sign in with an approved account to access reports, schedules, resources, and other content.'
-              : '游客仅允许查看首页公开信息、「课题组成员列表」和「科研成果列表」。查看汇报归档、日程、资源及上传内容请先登录已通过审核的账号。'}
-          </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <GlassButton
               asChild
@@ -109,8 +104,8 @@ export function AccessGate({
           </h1>
           <p className="mx-auto max-w-md text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
             {isEn
-              ? 'Your account is approved for full online viewing, but uploads and downloads are restricted to lab members. Contact the admin if you should be marked as a lab member.'
-              : '你当前为「已登录 · 非课题组成员」账号，可在线查看全部内容，但不可上传或下载文件。如你是本课题组成员，请联系管理员在后台调整身份。'}
+              ? 'Your account is signed in as a non-lab member and has full online viewing access.'
+              : '你当前为「已登录 · 非课题组成员」账号，可在线查看全部内容。'}
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <GlassButton

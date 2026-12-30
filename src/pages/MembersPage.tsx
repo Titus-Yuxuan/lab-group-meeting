@@ -42,11 +42,6 @@ export function MembersPage() {
           <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.6rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
             {isEn ? 'Group Members' : '课题组成员'}
           </h1>
-          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-            {isEn
-              ? 'Click any scholar card to view their complete chronological report archive.'
-              : '点击任意成员卡片，查看该成员的全部历史组会汇报归档。'}
-          </p>
         </div>
 
         <GlassButton

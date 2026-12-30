@@ -98,10 +98,7 @@ export function PublicationsPage() {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      toast.success(
-        isEn ? 'BibTeX Copied' : '已复制 BibTeX',
-        { description: isEn ? 'Ready to paste into your manuscript.' : '可直接粘贴至论文参考文献。' },
-      );
+      toast.success(isEn ? 'BibTeX Copied' : '已复制 BibTeX');
       setTimeout(() => setCopiedId((curr) => (curr === id ? '' : curr)), 1800);
     } catch {
       // clipboard unavailable
@@ -191,11 +188,6 @@ export function PublicationsPage() {
           <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.6rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
             {isEn ? 'Publications' : '科研成果与论文发表'}
           </h1>
-          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-            {isEn
-              ? 'Live publications stored in D1. Lab members can add papers and edit/delete their own; admins manage all.'
-              : '实时展示课题组论文与预印本，支持一键复制 BibTeX。课题组成员可新增并管理自己的条目，管理员可管理全部。'}
-          </p>
         </div>
 
         {canCreate && (

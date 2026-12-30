@@ -280,11 +280,6 @@ export function SchedulePage() {
           <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.6rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
             {isEn ? 'Group Meeting Schedule' : '组会日程与排班表'}
           </h1>
-          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-            {isEn
-              ? 'Live schedule stored in D1. Lab members can add sessions and edit/delete their own; admins manage all.'
-              : '实时读取 D1 数据库的组会日程。课题组成员可新增并管理自己创建的日程，管理员可管理全部。'}
-          </p>
         </div>
 
         {canCreate && (
@@ -530,7 +525,7 @@ export function SchedulePage() {
 
             <div className="space-y-2">
               <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>
-                主讲人（从课题组成员勾选，按成员 ID 精确绑定）
+                主讲人
               </label>
               {members.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
@@ -599,9 +594,6 @@ export function SchedulePage() {
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <span className={`acad-badge ${autoStatus === 'upcoming' ? 'acad-badge-moss' : ''}`}>
                         {autoStatus === 'upcoming' ? '即将举行' : '已结束'}
-                      </span>
-                      <span className="text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
-                        依日期与时间段自动判定（北京时间）
                       </span>
                     </div>
                   );

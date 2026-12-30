@@ -478,7 +478,7 @@ export function AdminPage() {
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
           {isSuperAdmin
-            ? '当前为超级管理员，可管理全部用户并任命/取消普通管理员。D1 数据实时同步至成员页。'
+            ? '当前为超级管理员，可管理全部用户并任命/取消普通管理员。'
             : '当前为普通管理员，可审核并管理普通成员（不可编辑、停用或删除超级管理员及其他管理员）。'}
         </p>
       </header>

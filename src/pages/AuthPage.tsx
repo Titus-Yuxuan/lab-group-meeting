@@ -324,11 +324,6 @@ export function AuthPage() {
         <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.5rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
           {isEn ? 'Sign In or Apply' : '成员登录 / 注册申请'}
         </h1>
-        <p className="mt-2 text-[14.5px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-          {isEn
-            ? 'Guests may browse the Members directory and Publications list only. Approved non-lab members may view full content online; lab members have full download & upload access.'
-            : '游客仅允许查看成员列表与科研成果；已登录的非课题组成员可在线查看完整内容（不可上传或下载）；课题组成员拥有完整权限。'}
-        </p>
       </header>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -351,7 +346,7 @@ export function AuthPage() {
           className="cursor-pointer text-xs underline underline-offset-4 hover:text-[var(--color-main-title)]"
           style={{ color: 'var(--color-muted)' }}
         >
-          {isEn ? 'Continue as Guest (Members & Papers)' : '以游客身份浏览（仅成员与成果）'}
+          {isEn ? 'Continue as Guest' : '以游客身份浏览'}
         </button>
       </div>
 
@@ -393,8 +388,8 @@ export function AuthPage() {
         <form onSubmit={onRegister} noValidate className="paper-sheet space-y-5 p-6 sm:p-9">
           <div className="rounded-xl border px-4 py-3 text-[13px] leading-relaxed" style={{ backgroundColor: 'var(--bg-fact)', borderColor: 'var(--border-fact)', color: 'var(--color-h1)' }}>
             {isEn
-              ? 'Each person can bind only one email and one student ID. Duplicate IDs or emails are rejected automatically. To change your email later, contact the admin.'
-              : '每人仅限绑定一个邮箱与一个学号（作为唯一身份依据，系统自动查重）；审核通过后方可登录。如需更改绑定邮箱请联系管理员。'}
+              ? 'Each person can bind only one email and one student ID as their unique identity. Access is granted after admin approval. To change your email later, contact the admin.'
+              : '每人仅限绑定一个邮箱与一个学号（作为唯一身份依据）；审核通过后方可登录。如需更改绑定邮箱请联系管理员。'}
           </div>
 
           {regSuccess && (

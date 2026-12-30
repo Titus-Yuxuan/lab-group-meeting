@@ -275,8 +275,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     ? `Hello, ${user.name}`
                     : `你好，${user.name}`
                   : isEn
-                    ? 'Sign In / Register (Guest: View Only)'
-                    : '登录 / 注册（当前游客仅查看）'}
+                    ? 'Sign In / Register'
+                    : '登录 / 注册'}
               </Link>
             </div>
           </div>

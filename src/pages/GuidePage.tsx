@@ -38,11 +38,6 @@ export function GuidePage() {
           q: 'How long until my report appears on the homepage?',
           a: 'After you see the confirmation receipt, the report will be published automatically once reviewed by the lab admin—usually within a few minutes.',
         },
-        {
-          v: 'q4',
-          q: 'Where do I get the submission passcode?',
-          a: 'The internal passcode is shared within the lab group. Please ask the lab admin if you forgot it or need it again.',
-        },
       ]
     : [
         {
@@ -59,11 +54,6 @@ export function GuidePage() {
           v: 'q3',
           q: '提交后多久会在网站上显示？',
           a: '页面提示提交成功后，经管理员确认即可自动上线并生成预览，通常在数分钟内完成。',
-        },
-        {
-          v: 'q4',
-          q: '提交口令从哪里获取？',
-          a: '提交口令仅在课题组内部共享。如忘记或未获取，请联系课题组管理员。',
         },
       ];
 
