@@ -686,21 +686,27 @@ export function AdminPage() {
               <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>
                 是否为课题组成员？
               </label>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setForm((s) => ({ ...s, is_lab_member: true }))}
-                  className={`acad-badge cursor-pointer border px-3 py-1.5 text-xs ${form.is_lab_member ? 'active' : ''}`}
-                >
-                  是（显示在成员界面）
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setForm((s) => ({ ...s, is_lab_member: false }))}
-                  className={`acad-badge cursor-pointer border px-3 py-1.5 text-xs ${!form.is_lab_member ? 'active' : ''}`}
-                >
-                  否（仅开通账号）
-                </button>
+              <div className="flex items-center gap-6">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm select-none" style={{ color: 'var(--color-body)' }}>
+                  <input
+                    type="radio"
+                    name="admin_is_lab_member"
+                    checked={form.is_lab_member}
+                    onChange={() => setForm((s) => ({ ...s, is_lab_member: true }))}
+                    className="h-4 w-4 cursor-pointer accent-[#1E3246]"
+                  />
+                  <span>是</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm select-none" style={{ color: 'var(--color-body)' }}>
+                  <input
+                    type="radio"
+                    name="admin_is_lab_member"
+                    checked={!form.is_lab_member}
+                    onChange={() => setForm((s) => ({ ...s, is_lab_member: false }))}
+                    className="h-4 w-4 cursor-pointer accent-[#1E3246]"
+                  />
+                  <span>否</span>
+                </label>
               </div>
             </div>
 

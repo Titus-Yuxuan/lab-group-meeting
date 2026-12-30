@@ -421,23 +421,29 @@ export function AuthPage() {
 
           <div className="space-y-2">
             <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
-              {isEn ? 'Are you a lab member? *' : '是否为课题组成员？ *'}
+              {isEn ? 'Lab member? *' : '是否为课题组成员？ *'}
             </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsLabMember(true)}
-                className={`acad-badge cursor-pointer border px-4 py-1.5 text-[13px] ${isLabMember ? 'active' : ''}`}
-              >
-                {isEn ? 'Yes — show card on Members page' : '是（审核通过后加入成员界面）'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsLabMember(false)}
-                className={`acad-badge cursor-pointer border px-4 py-1.5 text-[13px] ${!isLabMember ? 'active' : ''}`}
-              >
-                {isEn ? 'No — account only' : '否（仅开通账号，不新增卡片）'}
-              </button>
+            <div className="flex items-center gap-6">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm select-none" style={{ color: 'var(--color-body)' }}>
+                <input
+                  type="radio"
+                  name="is_lab_member"
+                  checked={isLabMember}
+                  onChange={() => setIsLabMember(true)}
+                  className="h-4 w-4 cursor-pointer accent-[#1E3246]"
+                />
+                <span>{isEn ? 'Yes' : '是'}</span>
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm select-none" style={{ color: 'var(--color-body)' }}>
+                <input
+                  type="radio"
+                  name="is_lab_member"
+                  checked={!isLabMember}
+                  onChange={() => setIsLabMember(false)}
+                  className="h-4 w-4 cursor-pointer accent-[#1E3246]"
+                />
+                <span>{isEn ? 'No' : '否'}</span>
+              </label>
             </div>
           </div>
 
