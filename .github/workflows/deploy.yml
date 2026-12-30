@@ -38,7 +38,7 @@ jobs:
       - name: Compute Office files cache key
         id: office-key
         run: |
-          KEY=$(find reports -type f \( -iname '*.pptx' -o -iname '*.ppt' -o -iname '*.docx' -o -iname '*.doc' \) 2>/dev/null | sort | xargs -r sha256sum | sha256sum | awk '{print $1}')
+          KEY=$(find reports -type f \( -iname '*.pptx' -o -iname '*.ppt' -o -iname '*.docx' -o -iname '*.doc' \) -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum | sha256sum | awk '{print $1}')
           echo "hash=${KEY:-empty}" >> "$GITHUB_OUTPUT"
 
       - name: Restore Office PDF preview cache
@@ -46,12 +46,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: docs/public/_previews
-          key: office-previews-${{ steps.office-key.outputs.hash }}
+          key: office-previews-v2-${{ steps.office-key.outputs.hash }}
           restore-keys: |
+            office-previews-v2-
             office-previews-
 
+      - name: Check whether any Office file needs PDF conversion
+        id: office-check
+        run: node scripts/convert-office.mjs --check
+
       - name: Install LibreOffice & CJK fonts (for PPTX/DOCX PDF preview)
-        if: steps.office-cache.outputs.cache-hit != 'true' && steps.office-key.outputs.hash != 'empty'
+        if: steps.office-check.outputs.needs_convert == 'true'
         timeout-minutes: 5
         run: |
           sudo apt-get update

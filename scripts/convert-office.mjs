@@ -86,6 +86,19 @@ function main() {
     }
   }
 
+  if (process.argv.includes('--check')) {
+    console.log(
+      `[convert-office] check: pending=${pending.length}, cached=${cachedCount}`,
+    );
+    if (process.env.GITHUB_OUTPUT) {
+      fs.appendFileSync(
+        process.env.GITHUB_OUTPUT,
+        `needs_convert=${pending.length > 0 ? 'true' : 'false'}\n`,
+      );
+    }
+    return;
+  }
+
   if (pending.length === 0) {
     console.log(`[convert-office] All ${cachedCount} Office preview PDF(s) already cached.`);
     return;
