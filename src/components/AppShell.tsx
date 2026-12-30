@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   GlassButton,
@@ -32,6 +32,7 @@ import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
 
 type NavKey = 'home' | 'reports' | 'members' | 'schedule' | 'publications' | 'resources' | 'submit' | 'admin';
+type MobileTabKey = 'home' | 'reports' | 'members' | 'schedule' | 'more';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { isEn, prefix, theme, toggleTheme, toggleLocale, setSearchOpen } = useApp();
@@ -81,11 +82,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const showRepoLink = !config.privateMode && !config.hideRepoLinks && Boolean(config.repoUrl);
 
-  const mobileTabItems: GlassTabBarItem<NavKey>[] = [
+  const mobileTabItems: GlassTabBarItem<MobileTabKey>[] = [
     { value: 'home', label: isEn ? 'Home' : '首页', icon: <IconHome /> },
     { value: 'reports', label: isEn ? 'Reports' : '归档', icon: <IconArchive /> },
     { value: 'members', label: isEn ? 'Members' : '成员', icon: <IconScholars /> },
     { value: 'schedule', label: isEn ? 'Schedule' : '日程', icon: <IconCalendar /> },
+    { value: 'more', label: isEn ? 'More' : '更多', icon: <IconMenu /> },
   ];
 
   const go = (val: NavKey) => {
@@ -94,9 +96,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const mobileValue: NavKey = (['home', 'reports', 'members', 'schedule'] as NavKey[]).includes(activeKey)
-    ? activeKey
-    : 'home';
+  const lastMoreChangeAtRef = useRef(0);
+
+  const onMobileTabChange = (val: MobileTabKey) => {
+    if (val === 'more') {
+      lastMoreChangeAtRef.current = Date.now();
+      setDrawerOpen(true);
+      return;
+    }
+    go(val);
+  };
+
+  const handleMobileBarClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (mobileValue !== 'more') return;
+    if (Date.now() - lastMoreChangeAtRef.current < 350) return;
+    const tab = (e.target as HTMLElement | null)?.closest?.('[role="tab"]');
+    if (!tab) return;
+    const tabs = e.currentTarget.querySelectorAll('[role="tab"]');
+    if (tabs.length > 0 && tabs[tabs.length - 1] === tab) {
+      setDrawerOpen((v) => !v);
+    }
+  };
+
+  const mobileValue: MobileTabKey = drawerOpen
+    ? 'more'
+    : (['home', 'reports', 'members', 'schedule'] as NavKey[]).includes(activeKey)
+      ? (activeKey as MobileTabKey)
+      : 'more';
 
   return (
     <div className="relative flex min-h-screen w-full min-w-[320px] flex-col overflow-x-clip">
@@ -310,13 +336,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         className="fixed inset-x-3 z-40 flex justify-center lg:hidden"
         style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+        onClick={handleMobileBarClick}
       >
         <GlassTabBar
           items={mobileTabItems}
           value={mobileValue}
-          onValueChange={go}
+          onValueChange={onMobileTabChange}
           aria-label={isEn ? 'Mobile navigation' : '底部导航'}
-          className="w-full max-w-[420px]"
+          className="w-full max-w-[440px]"
         />
       </div>
 
