@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : 'home';
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen w-full min-w-[320px] flex-col overflow-x-clip">
       <WarmAcademicBackdrop />
 
       {/* Top Floating WebGL2 Liquid Glass Header */}

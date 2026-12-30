@@ -130,6 +130,9 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
+    overflow-x: auto;
+    overscroll-behavior-x: none;
+    touch-action: pan-y;
   }
 
   body {
@@ -137,7 +140,14 @@
     min-height: 100vh;
     background-color: var(--bg-page);
     color: var(--color-text);
-    overflow-x: hidden;
+    overflow-x: auto;
+    overscroll-behavior-x: none;
+    touch-action: pan-y;
+  }
+
+  /* Ensure intentional wide-table scroll wrappers still allow horizontal pan */
+  .overflow-x-auto {
+    touch-action: pan-x pan-y;
   }
 }
 
