@@ -83,7 +83,7 @@ export default function App() {
     <AppProvider>
       <AuthProvider>
         <AppRoutes />
-        <GlassToaster side="top" align="end" />
+        <GlassToaster gather={false} side="top" align="end" />
       </AuthProvider>
     </AppProvider>
   );

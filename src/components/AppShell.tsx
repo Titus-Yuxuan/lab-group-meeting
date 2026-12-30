@@ -132,6 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
 
             <GlassButton
+              key={isMember && user ? `user-${user.id}` : 'guest'}
               asChild
               size="sm"
               material={isMember ? undefined : 'tinted'}
