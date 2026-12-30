@@ -18,8 +18,10 @@ import {
   IconCalendar,
   IconGithub,
   IconHome,
+  IconMail,
   IconMenu,
   IconMoon,
+  IconPin,
   IconScholars,
   IconSearch,
   IconSun,
@@ -256,10 +258,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <footer className="relative z-10 hidden px-4 pb-8 sm:px-6 lg:block">
         <div className="mx-auto max-w-[1220px]">
           <div
-            className="paper-card flex flex-wrap items-center justify-between gap-4 px-6 py-4 text-[13px]"
+            className="paper-card grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-4 text-[13px]"
             style={{ color: 'var(--color-muted)' }}
           >
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 justify-self-start">
               <LabSeal className="h-5 w-5" />
               <span className="font-editorial font-semibold" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? config.name.en : config.name.zh}
@@ -275,7 +277,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : config.affiliation.zh}
               </span>
             </div>
-            <div className="font-mono text-[12px]">
+
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 justify-self-center">
+              <span className="inline-flex items-center gap-1.5">
+                <IconPin className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
+                {isEn ? config.contact.location.en : config.contact.location.zh}
+              </span>
+              {config.contact?.email && (
+                <span className="inline-flex items-center gap-1.5">
+                  <IconMail className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
+                  {config.contact.email}
+                </span>
+              )}
+            </div>
+
+            <div className="font-mono text-[12px] justify-self-end">
               © {new Date().getFullYear()}
             </div>
           </div>

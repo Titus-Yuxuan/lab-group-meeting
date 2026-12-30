@@ -7,8 +7,6 @@ import {
   IconCalendar,
   IconJournal,
   IconLayers,
-  IconMail,
-  IconPin,
   IconPrism,
   IconScholars,
   IconShield,
@@ -441,26 +439,6 @@ export function HomePage() {
           </div>
         )}
 
-        {/* Academic Contact Ribbon */}
-        <div
-          className="paper-card mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2.5 px-6 py-4 text-[13px]"
-          style={{ color: 'var(--color-muted)' }}
-        >
-          <span className="inline-flex items-center gap-2">
-            <IconCalendar className="h-4 w-4" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
-            {isEn ? config.meetingMeta.cadence.en : config.meetingMeta.cadence.zh}
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <IconPin className="h-4 w-4" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
-            {isEn ? config.meetingMeta.venue.en : config.meetingMeta.venue.zh}
-          </span>
-          {config.contact?.email && (
-            <span className="inline-flex items-center gap-2">
-              <IconMail className="h-4 w-4" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
-              {config.contact.email}
-            </span>
-          )}
-        </div>
       </section>
       </>
       ) : (
@@ -503,23 +481,6 @@ export function HomePage() {
               </Link>
             </GlassButton>
           </div>
-        </div>
-
-        {/* Public Contact Ribbon (location + email only) */}
-        <div
-          className="paper-card flex flex-wrap items-center justify-center gap-x-8 gap-y-2.5 px-6 py-4 text-[13px]"
-          style={{ color: 'var(--color-muted)' }}
-        >
-          <span className="inline-flex items-center gap-2">
-            <IconPin className="h-4 w-4" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
-            {isEn ? config.contact.location.en : config.contact.location.zh}
-          </span>
-          {config.contact?.email && (
-            <span className="inline-flex items-center gap-2">
-              <IconMail className="h-4 w-4" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
-              {config.contact.email}
-            </span>
-          )}
         </div>
       </section>
       )}
