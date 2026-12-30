@@ -4,10 +4,42 @@ import { Link } from 'react-router-dom';
 import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { toast } from '@/components/liquid-glass/glass-toast';
-import { IconCheck, IconSearch, IconShield, IconX } from '@/components/AcademicIcons';
+import { IconCheck, IconDownload, IconFile, IconSearch, IconShield, IconX } from '@/components/AcademicIcons';
 import { useApp } from '@/lib/app-context';
 import { useAuth, type AuthUser } from '@/lib/auth';
 import { useLiveMembers } from '@/lib/members';
+
+interface PendingSubmissionFile {
+  name: string;
+  path: string;
+  size: number;
+}
+
+interface PendingSubmission {
+  prNumber: number;
+  title: string;
+  createdAt: string;
+  headRef: string;
+  folder: string;
+  meta: {
+    date: string;
+    speaker: string;
+    title: string;
+    title_en?: string;
+    scheduleId?: string;
+    scheduleTitle?: string;
+    tags: string[];
+    summary: string;
+  };
+  files: PendingSubmissionFile[];
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   pending: { label: '待审核', cls: 'acad-badge-ochre' },
@@ -69,11 +101,17 @@ export function AdminPage() {
   const { apiBase, authHeaders, loading: authLoading, user: me, isAdmin, isSuperAdmin } = useAuth();
   const { refreshMembers } = useLiveMembers();
 
+  const [section, setSection] = useState<'users' | 'submissions'>('users');
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected' | 'disabled' | 'all'>('all');
   const [search, setSearch] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  const [submissions, setSubmissions] = useState<PendingSubmission[]>([]);
+  const [subLoading, setSubLoading] = useState(false);
+  const [subError, setSubError] = useState('');
+  const [actingPr, setActingPr] = useState<number | null>(null);
 
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [editingUser, setEditingUser] = useState<AuthUser | null>(null);
@@ -111,9 +149,104 @@ export function AdminPage() {
     }
   }, [apiBase, isAdmin, headers]);
 
+  const loadSubmissions = useCallback(async () => {
+    if (!apiBase || !isAdmin) return;
+    setSubLoading(true);
+    setSubError('');
+    try {
+      const res = await fetch(`${apiBase}/admin/submissions`, { headers: authHeaders(), cache: 'no-store' });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        submissions?: PendingSubmission[];
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setSubError(data.error || '读取待审核汇报列表失败。');
+        return;
+      }
+      setSubmissions(data.submissions || []);
+    } catch {
+      setSubError('网络请求失败，请重试。');
+    } finally {
+      setSubLoading(false);
+    }
+  }, [apiBase, isAdmin, authHeaders]);
+
+  const downloadSubmissionFile = async (prNumber: number, file: PendingSubmissionFile) => {
+    try {
+      const res = await fetch(
+        `${apiBase}/admin/submissions/${prNumber}/file?path=${encodeURIComponent(file.path)}`,
+        { headers: authHeaders() },
+      );
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        toast.error(err.error || '下载原文件失败。');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('网络请求失败，无法下载文件。');
+    }
+  };
+
+  const approveSubmission = async (sub: PendingSubmission) => {
+    if (!window.confirm(`确认审核通过「${sub.meta.title || sub.title}」（#${sub.prNumber}）并直接合并上线？`)) return;
+    setActingPr(sub.prNumber);
+    try {
+      const res = await fetch(`${apiBase}/admin/submissions/${sub.prNumber}/approve`, {
+        method: 'POST',
+        headers: headers(),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !data.ok) {
+        toast.error(data.error || '审核通过失败。');
+        return;
+      }
+      toast.success(data.message || '已通过并合并上线。');
+      await loadSubmissions();
+    } catch {
+      toast.error('网络请求失败，请重试。');
+    } finally {
+      setActingPr(null);
+    }
+  };
+
+  const rejectSubmission = async (sub: PendingSubmission) => {
+    if (!window.confirm(`确认驳回「${sub.meta.title || sub.title}」（#${sub.prNumber}）并删除临时分支？`)) return;
+    setActingPr(sub.prNumber);
+    try {
+      const res = await fetch(`${apiBase}/admin/submissions/${sub.prNumber}/reject`, {
+        method: 'POST',
+        headers: headers(),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !data.ok) {
+        toast.error(data.error || '驳回操作失败。');
+        return;
+      }
+      toast.success(data.message || '已驳回该汇报。');
+      await loadSubmissions();
+    } catch {
+      toast.error('网络请求失败，请重试。');
+    } finally {
+      setActingPr(null);
+    }
+  };
+
   useEffect(() => {
-    if (isAdmin && apiBase) loadUsers();
-  }, [isAdmin, apiBase, loadUsers]);
+    if (isAdmin && apiBase) {
+      loadUsers();
+      loadSubmissions();
+    }
+  }, [isAdmin, apiBase, loadUsers, loadSubmissions]);
 
   const openCreate = () => {
     setEditingUser(null);
@@ -350,6 +483,143 @@ export function AdminPage() {
         </p>
       </header>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <GlassTabs
+          options={[
+            { value: 'users', label: `用户管理 (${users.length})` },
+            { value: 'submissions', label: `汇报审核 (${submissions.length})` },
+          ]}
+          value={section}
+          onValueChange={setSection}
+          size="md"
+          aria-label="Admin sections"
+        />
+      </div>
+
+      {section === 'submissions' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="m-0 text-sm" style={{ color: 'var(--color-muted)' }}>
+              普通成员提交的汇报在此审核。管理员本人提交的汇报已自动免审直接上线。
+            </p>
+            <GlassButton size="sm" onClick={loadSubmissions} disabled={subLoading}>
+              {subLoading ? '刷新中...' : '刷新'}
+            </GlassButton>
+          </div>
+
+          {subError && (
+            <div className="rounded-xl border px-4 py-3 text-sm" style={{ backgroundColor: 'var(--bg-limit)', borderColor: 'var(--border-limit)', color: 'var(--color-limit)' }}>
+              {subError}
+            </div>
+          )}
+
+          {submissions.length === 0 ? (
+            <div className="paper-sheet py-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
+              {subLoading ? '正在加载待审核汇报...' : '暂无待审核的组员汇报。'}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {submissions.map((sub) => {
+                const busy = actingPr === sub.prNumber;
+                return (
+                  <div key={sub.prNumber} className="paper-sheet space-y-4 p-5 sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="acad-badge acad-badge-navy font-mono text-[11px]">#{sub.prNumber}</span>
+                          {sub.meta.date && (
+                            <span className="acad-badge font-mono text-[11px]">{sub.meta.date}</span>
+                          )}
+                          {sub.meta.speaker && (
+                            <span className="acad-badge acad-badge-ochre text-[11px]">提交人：{sub.meta.speaker}</span>
+                          )}
+                          {sub.meta.scheduleTitle && (
+                            <span className="acad-badge acad-badge-plum text-[11px]">关联组会：{sub.meta.scheduleTitle}</span>
+                          )}
+                        </div>
+                        <h3 className="font-editorial m-0 text-lg font-bold" style={{ color: 'var(--color-main-title)' }}>
+                          {sub.meta.title || sub.title}
+                        </h3>
+                        {sub.meta.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {sub.meta.tags.map((t) => (
+                              <span key={t} className="acad-badge text-[10.5px]">{t}</span>
+                            ))}
+                          </div>
+                        )}
+                        {sub.meta.summary && (
+                          <p className="m-0 pt-0.5 text-[13.5px] leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                            {sub.meta.summary}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => approveSubmission(sub)}
+                          className="acad-badge acad-badge-moss inline-flex cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                        >
+                          <IconCheck className="h-3.5 w-3.5" />
+                          {busy ? '处理中...' : '通过并上线'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => rejectSubmission(sub)}
+                          className="acad-badge acad-badge-crimson inline-flex cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                        >
+                          <IconX className="h-3.5 w-3.5" />
+                          驳回
+                        </button>
+                      </div>
+                    </div>
+
+                    {sub.files.length > 0 && (
+                      <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--border-light)' }}>
+                        <div className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>
+                          上传附件（{sub.files.length} 个）
+                        </div>
+                        <div className="space-y-2">
+                          {sub.files.map((f) => (
+                            <div
+                              key={f.path}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2"
+                              style={{
+                                backgroundColor: 'var(--bg-subtle)',
+                                borderColor: 'var(--border-mid)',
+                              }}
+                            >
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <IconFile className="h-4 w-4 shrink-0" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
+                                <span className="truncate text-sm font-medium" style={{ color: 'var(--color-text)' }}>
+                                  {f.name}
+                                </span>
+                                <span className="shrink-0 font-mono text-xs" style={{ color: 'var(--color-muted)' }}>
+                                  {formatBytes(f.size)}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => downloadSubmissionFile(sub.prNumber, f)}
+                                className="acad-badge acad-badge-navy inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px]"
+                              >
+                                <IconDownload className="h-3 w-3" />
+                                下载原文件
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <GlassTabs options={tabs} value={filter} onValueChange={setFilter} size="sm" aria-label="Filter users" />
@@ -467,6 +737,7 @@ export function AdminPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Full Applicant / User Detail Modal */}
       {detailUser && createPortal(

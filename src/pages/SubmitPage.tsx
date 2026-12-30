@@ -37,7 +37,7 @@ interface SubmitResult {
 
 export function SubmitPage() {
   const { isEn, prefix } = useApp();
-  const { user, isMember, authHeaders } = useAuth();
+  const { user, isMember, isAdmin, authHeaders } = useAuth();
   const { schedules } = useLiveContent();
   const [searchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -677,8 +677,12 @@ export function SubmitPage() {
             <IconCheck className="h-4 w-4" />
             <span>
               {isEn
-                ? `Signed in as ${user?.name} (${user?.email}) — no passcode required.`
-                : `已认证成员：${user?.name}（${user?.email}），免输口令直接提交。`}
+                ? isAdmin
+                  ? `Signed in as ${user?.name} (Admin) — published directly without review.`
+                  : `Signed in as ${user?.name} (${user?.email}) — published after admin review.`
+                : isAdmin
+                  ? `已认证管理员：${user?.name}（${user?.email}），提交后免审核直接上线。`
+                  : `已认证成员：${user?.name}（${user?.email}），提交后等待管理员审核上线。`}
             </span>
           </div>
 

@@ -305,6 +305,18 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+function base64ToUtf8(b64: string): string {
+  const clean = b64.replace(/\s+/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+function encodeGitHubPath(p: string): string {
+  return p.split('/').map(encodeURIComponent).join('/');
+}
+
 async function ghFetch(env: Env, path: string, init: RequestInit = {}): Promise<Response> {
   const url = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}${path}`;
   return fetch(url, {
@@ -1333,13 +1345,27 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
       body: JSON.stringify({ message: `report: ${date} ${speaker} ${title}`, tree: newTree.sha, parents: [parentSha] }),
     });
 
-    if (autoMerge) {
+    const shouldAutoMerge = autoMerge || isUserAdmin(authed);
+    if (shouldAutoMerge) {
       await ghJson(env, `/git/refs/heads/${encodeURIComponent(baseBranch)}`, {
         method: 'PATCH',
         body: JSON.stringify({ sha: newCommit.sha }),
       });
       const schHint = linkedSchedule ? `已关联至组会「${linkedSchedule.title}」。` : '';
-      return jsonResponse({ ok: true, mode: 'direct', submissionId, folder, fileCount: sanitizedFiles.length, message: `提交成功！已直接归档并触发自动构建。${schHint}` }, 200, origin, env);
+      const adminHint = !autoMerge && isUserAdmin(authed) ? '管理员免审核，' : '';
+      return jsonResponse(
+        {
+          ok: true,
+          mode: 'direct',
+          submissionId,
+          folder,
+          fileCount: sanitizedFiles.length,
+          message: `提交成功！${adminHint}已直接归档并触发自动构建上线。${schHint}`,
+        },
+        200,
+        origin,
+        env,
+      );
     }
 
     await ghJson(env, '/git/refs', {
@@ -1375,6 +1401,245 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
     );
   } catch (err: any) {
     return jsonResponse({ ok: false, error: '服务器提交失败，请稍后重试。', detail: err?.message ? String(err.message).slice(0, 200) : undefined }, 502, origin, env);
+  }
+}
+
+/* ==================== Admin Report Submissions Review (PR-backed) ==================== */
+
+interface GhPullSummary {
+  number: number;
+  title: string;
+  created_at: string;
+  head: { ref: string; sha: string };
+}
+
+interface GhPullFile {
+  filename: string;
+  sha: string;
+  status: string;
+}
+
+interface GhContentItem {
+  name: string;
+  path: string;
+  size: number;
+  sha: string;
+  type: 'file' | 'dir';
+}
+
+async function handleAdminListSubmissions(request: Request, env: Env, origin: string | null) {
+  const gate = await requireAdmin(request, env);
+  if (!gate.ok) return jsonResponse({ ok: false, error: gate.error }, gate.status, origin, env);
+  if (!env.GITHUB_TOKEN) return jsonResponse({ ok: false, error: '服务端缺少 GITHUB_TOKEN 配置。' }, 500, origin, env);
+
+  const baseBranch = env.GITHUB_BRANCH || 'main';
+  try {
+    const pulls = await ghJson<GhPullSummary[]>(
+      env,
+      `/pulls?state=open&base=${encodeURIComponent(baseBranch)}&per_page=30`,
+    );
+    const reportPulls = pulls.filter((p) => p.head?.ref?.startsWith('report/'));
+
+    const submissions = await Promise.all(
+      reportPulls.map(async (pr) => {
+        const prFiles = await ghJson<GhPullFile[]>(env, `/pulls/${pr.number}/files?per_page=100`);
+        const firstReportFile = prFiles.find((f) => f.filename.startsWith('reports/'));
+        const folder = firstReportFile
+          ? firstReportFile.filename.split('/').slice(0, -1).join('/')
+          : '';
+
+        let contents: GhContentItem[] = [];
+        if (folder) {
+          const res = await ghFetch(
+            env,
+            `/contents/${encodeGitHubPath(folder)}?ref=${encodeURIComponent(pr.head.sha)}`,
+          );
+          if (res.ok) {
+            const arr = (await res.json().catch(() => [])) as GhContentItem[];
+            if (Array.isArray(arr)) contents = arr.filter((c) => c.type === 'file');
+          }
+        }
+
+        let meta: Record<string, unknown> = {};
+        const metaItem = contents.find((c) => c.name.toLowerCase() === 'meta.json');
+        if (metaItem?.sha) {
+          try {
+            const blob = await ghJson<{ content?: string; encoding?: string }>(env, `/git/blobs/${metaItem.sha}`);
+            if (blob.content && blob.encoding === 'base64') {
+              meta = JSON.parse(base64ToUtf8(blob.content)) as Record<string, unknown>;
+            }
+          } catch {
+            meta = {};
+          }
+        }
+
+        const files = contents
+          .filter((c) => c.name.toLowerCase() !== 'meta.json')
+          .map((c) => ({ name: c.name, path: c.path, size: Number(c.size || 0) }));
+
+        return {
+          prNumber: pr.number,
+          title: pr.title,
+          createdAt: pr.created_at,
+          headRef: pr.head.ref,
+          folder,
+          meta: {
+            date: String(meta.date || ''),
+            speaker: String(meta.speaker || ''),
+            title: String(meta.title || pr.title),
+            title_en: String(meta.title_en || ''),
+            scheduleId: String(meta.scheduleId || ''),
+            scheduleTitle: String(meta.scheduleTitle || ''),
+            tags: Array.isArray(meta.tags) ? meta.tags.map(String) : [],
+            summary: String(meta.summary || ''),
+          },
+          files,
+        };
+      }),
+    );
+
+    return jsonResponse({ ok: true, submissions }, 200, origin, env);
+  } catch (err: any) {
+    return jsonResponse(
+      { ok: false, error: '获取待审核汇报列表失败。', detail: err?.message ? String(err.message).slice(0, 200) : undefined },
+      502,
+      origin,
+      env,
+    );
+  }
+}
+
+async function handleAdminDownloadSubmissionFile(
+  request: Request,
+  env: Env,
+  origin: string | null,
+  prNumberRaw: string,
+) {
+  const gate = await requireAdmin(request, env);
+  if (!gate.ok) return jsonResponse({ ok: false, error: gate.error }, gate.status, origin, env);
+  if (!env.GITHUB_TOKEN) return jsonResponse({ ok: false, error: '服务端缺少 GITHUB_TOKEN 配置。' }, 500, origin, env);
+
+  const prNumber = Number(prNumberRaw);
+  if (!Number.isInteger(prNumber) || prNumber <= 0) {
+    return jsonResponse({ ok: false, error: '无效的汇报编号。' }, 400, origin, env);
+  }
+  const filePath = new URL(request.url).searchParams.get('path') || '';
+  if (!filePath || !filePath.startsWith('reports/')) {
+    return jsonResponse({ ok: false, error: '无效的文件路径。' }, 400, origin, env);
+  }
+
+  try {
+    const pr = await ghJson<GhPullSummary>(env, `/pulls/${prNumber}`);
+    if (!pr.head?.ref?.startsWith('report/')) {
+      return jsonResponse({ ok: false, error: '该条目不是汇报提交流程。' }, 400, origin, env);
+    }
+    const prFiles = await ghJson<GhPullFile[]>(env, `/pulls/${prNumber}/files?per_page=100`);
+    const entry = prFiles.find((f) => f.filename === filePath);
+    if (!entry) {
+      return jsonResponse({ ok: false, error: '未在该次提交中找到指定文件。' }, 404, origin, env);
+    }
+
+    const rawRes = await ghFetch(env, `/git/blobs/${entry.sha}`, {
+      headers: { Accept: 'application/vnd.github.raw' },
+    });
+    if (!rawRes.ok) {
+      return jsonResponse({ ok: false, error: '从仓库读取原文件失败。' }, 502, origin, env);
+    }
+
+    const fileName = filePath.split('/').pop() || 'file';
+    const headers = new Headers(corsHeaders(origin, env));
+    headers.set('Content-Type', 'application/octet-stream');
+    headers.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`);
+    return new Response(rawRes.body, { status: 200, headers });
+  } catch (err: any) {
+    return jsonResponse(
+      { ok: false, error: '下载原文件失败。', detail: err?.message ? String(err.message).slice(0, 200) : undefined },
+      502,
+      origin,
+      env,
+    );
+  }
+}
+
+async function handleAdminApproveSubmission(
+  request: Request,
+  env: Env,
+  origin: string | null,
+  prNumberRaw: string,
+) {
+  const gate = await requireAdmin(request, env);
+  if (!gate.ok) return jsonResponse({ ok: false, error: gate.error }, gate.status, origin, env);
+  if (!env.GITHUB_TOKEN) return jsonResponse({ ok: false, error: '服务端缺少 GITHUB_TOKEN 配置。' }, 500, origin, env);
+
+  const prNumber = Number(prNumberRaw);
+  if (!Number.isInteger(prNumber) || prNumber <= 0) {
+    return jsonResponse({ ok: false, error: '无效的汇报编号。' }, 400, origin, env);
+  }
+
+  try {
+    const pr = await ghJson<GhPullSummary>(env, `/pulls/${prNumber}`);
+    if (!pr.head?.ref?.startsWith('report/')) {
+      return jsonResponse({ ok: false, error: '该条目不是汇报提交流程。' }, 400, origin, env);
+    }
+    await ghJson(env, `/pulls/${prNumber}/merge`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        merge_method: 'squash',
+        commit_title: `${pr.title} (#${prNumber})`,
+      }),
+    });
+    // Best-effort cleanup of temp submission branch
+    await ghFetch(env, `/git/refs/heads/${encodeGitHubPath(pr.head.ref)}`, { method: 'DELETE' }).catch(() => {});
+    return jsonResponse(
+      { ok: true, message: `已通过汇报 #${prNumber} 并合并上线，主页将在约 1 分钟内自动更新。` },
+      200,
+      origin,
+      env,
+    );
+  } catch (err: any) {
+    return jsonResponse(
+      { ok: false, error: '审核通过失败，请稍后重试。', detail: err?.message ? String(err.message).slice(0, 200) : undefined },
+      502,
+      origin,
+      env,
+    );
+  }
+}
+
+async function handleAdminRejectSubmission(
+  request: Request,
+  env: Env,
+  origin: string | null,
+  prNumberRaw: string,
+) {
+  const gate = await requireAdmin(request, env);
+  if (!gate.ok) return jsonResponse({ ok: false, error: gate.error }, gate.status, origin, env);
+  if (!env.GITHUB_TOKEN) return jsonResponse({ ok: false, error: '服务端缺少 GITHUB_TOKEN 配置。' }, 500, origin, env);
+
+  const prNumber = Number(prNumberRaw);
+  if (!Number.isInteger(prNumber) || prNumber <= 0) {
+    return jsonResponse({ ok: false, error: '无效的汇报编号。' }, 400, origin, env);
+  }
+
+  try {
+    const pr = await ghJson<GhPullSummary>(env, `/pulls/${prNumber}`);
+    if (!pr.head?.ref?.startsWith('report/')) {
+      return jsonResponse({ ok: false, error: '该条目不是汇报提交流程。' }, 400, origin, env);
+    }
+    await ghJson(env, `/pulls/${prNumber}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ state: 'closed' }),
+    });
+    // Best-effort cleanup of temp submission branch
+    await ghFetch(env, `/git/refs/heads/${encodeGitHubPath(pr.head.ref)}`, { method: 'DELETE' }).catch(() => {});
+    return jsonResponse({ ok: true, message: `已驳回汇报 #${prNumber} 并清理临时分支。` }, 200, origin, env);
+  } catch (err: any) {
+    return jsonResponse(
+      { ok: false, error: '驳回操作失败，请稍后重试。', detail: err?.message ? String(err.message).slice(0, 200) : undefined },
+      502,
+      origin,
+      env,
+    );
   }
 }
 
@@ -1420,6 +1685,15 @@ export default {
     if (method === 'POST' && rejectMatch) return handleAdminReject(request, env, origin, decodeURIComponent(rejectMatch[1]));
     const deleteMatch = pathname.match(/^\/admin\/users\/([^/]+)\/delete$/);
     if (method === 'POST' && deleteMatch) return handleAdminDeleteUser(request, env, origin, decodeURIComponent(deleteMatch[1]));
+
+    // Admin report submission review (PR-backed)
+    if (method === 'GET' && pathname === '/admin/submissions') return handleAdminListSubmissions(request, env, origin);
+    const subFileMatch = pathname.match(/^\/admin\/submissions\/(\d+)\/file$/);
+    if (method === 'GET' && subFileMatch) return handleAdminDownloadSubmissionFile(request, env, origin, subFileMatch[1]);
+    const subApproveMatch = pathname.match(/^\/admin\/submissions\/(\d+)\/approve$/);
+    if (method === 'POST' && subApproveMatch) return handleAdminApproveSubmission(request, env, origin, subApproveMatch[1]);
+    const subRejectMatch = pathname.match(/^\/admin\/submissions\/(\d+)\/reject$/);
+    if (method === 'POST' && subRejectMatch) return handleAdminRejectSubmission(request, env, origin, subRejectMatch[1]);
 
     // Content CRUD (lab member create & edit/delete own; admin edit/delete all)
     if (method === 'POST' && pathname === '/schedules') return handleCreateSchedule(request, env, origin);
