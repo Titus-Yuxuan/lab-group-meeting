@@ -362,6 +362,8 @@ function main() {
       speaker_en,
       speakerId,
       speakerRegistered: Boolean(matchedMember),
+      scheduleId: meta.scheduleId ? String(meta.scheduleId) : '',
+      scheduleTitle: meta.scheduleTitle ? String(meta.scheduleTitle) : '',
       tags,
       summary: meta.summary || '',
       summary_en: meta.summary_en || meta.summary || '',

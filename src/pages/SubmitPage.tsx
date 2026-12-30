@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { toast } from '@/components/liquid-glass/glass-toast';
@@ -14,7 +14,7 @@ import {
 import { config } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
-import { useLiveMembers } from '@/lib/members';
+import { useLiveContent } from '@/lib/content';
 
 function todayStr(): string {
   const d = new Date();
@@ -46,7 +46,8 @@ interface SubmitResult {
 export function SubmitPage() {
   const { isEn, prefix } = useApp();
   const { user, isMember, authHeaders } = useAuth();
-  const { members } = useLiveMembers();
+  const { schedules } = useLiveContent();
+  const [searchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const endpoint = config.submission?.endpoint?.trim() || '';
@@ -59,14 +60,35 @@ export function SubmitPage() {
     [],
   );
 
-  const [date, setDate] = useState(todayStr());
-  const [speaker, setSpeaker] = useState(() => user?.name || '');
+  const sortedSchedules = useMemo(
+    () => [...schedules].sort((a, b) => b.date.localeCompare(a.date)),
+    [schedules],
+  );
 
+  const [date, setDate] = useState(todayStr());
+  const [scheduleId, setScheduleId] = useState(() => searchParams.get('schedule') || '');
+  const lockedSpeaker = user?.name || '';
+  const initializedScheduleRef = useRef(false);
+
+  // When schedules load and URL has ?schedule=<id>, pre-fill the meeting date automatically
   useEffect(() => {
-    if (isMember && user?.name && !speaker) {
-      setSpeaker(user.name);
+    const paramId = searchParams.get('schedule') || '';
+    if (!paramId || sortedSchedules.length === 0 || initializedScheduleRef.current) return;
+    const match = sortedSchedules.find((s) => s.id === paramId);
+    if (match) {
+      setScheduleId(match.id);
+      setDate(match.date);
+      initializedScheduleRef.current = true;
     }
-  }, [isMember, user?.name, speaker]);
+  }, [searchParams, sortedSchedules]);
+
+  const handleScheduleChange = (nextId: string) => {
+    setScheduleId(nextId);
+    const match = sortedSchedules.find((s) => s.id === nextId);
+    if (match) {
+      setDate(match.date);
+    }
+  };
   const [title, setTitle] = useState('');
   const [titleEn, setTitleEn] = useState('');
   const [tags, setTags] = useState('');
@@ -158,8 +180,8 @@ export function SubmitPage() {
       setErrorMsg(isEn ? 'Please select a valid date.' : '请选择有效的汇报日期。');
       return;
     }
-    if (!speaker.trim() || !title.trim()) {
-      setErrorMsg(isEn ? 'Speaker and report title are required.' : '请填写汇报人和汇报标题。');
+    if (!lockedSpeaker.trim() || !title.trim()) {
+      setErrorMsg(isEn ? 'Speaker and report title are required.' : '请填写汇报标题并确认当前登录账号。');
       return;
     }
     if (files.length === 0) {
@@ -173,7 +195,10 @@ export function SubmitPage() {
 
     const form = new FormData();
     form.append('date', date);
-    form.append('speaker', speaker.trim());
+    form.append('speaker', lockedSpeaker.trim());
+    if (scheduleId) {
+      form.append('scheduleId', scheduleId);
+    }
     form.append('title', title.trim());
     if (titleEn.trim()) form.append('title_en', titleEn.trim());
     if (tags.trim()) form.append('tags', tags.trim());
@@ -263,8 +288,8 @@ export function SubmitPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
           {isEn
-            ? 'Upload PDF, PPTX, DOCX, Markdown, or HTML reports directly from this page with your group passcode—no GitHub account required.'
-            : '在本页面直接填写信息并拖拽上传 HTML、PDF、PPTX、DOCX 或 Markdown 文件，输入课题组口令即可完成归档，无需注册或访问任何外部代码仓库。'}
+            ? 'Upload HTML, PDF, PPTX, DOCX, or Markdown reports directly from this page. Reports are automatically filed under your account and can be linked to a specific group meeting.'
+            : '在本页面直接填写信息并拖拽上传 HTML、PDF、PPTX、DOCX 或 Markdown 文件。汇报将默认归档至您本人名下，并可选择关联到具体的某一次组会。'}
         </p>
       </header>
 
@@ -339,6 +364,40 @@ export function SubmitPage() {
 
       {/* Main Submission Form */}
       <form onSubmit={onSubmit} className="paper-sheet space-y-6 p-6 sm:p-9">
+        <label className="block space-y-1.5">
+          <span className="text-[13px] font-semibold" style={{ color: 'var(--color-main-title)' }}>
+            {isEn ? 'Associated Group Meeting (recommended)' : '关联组会（选择具体某一次组会）'}
+          </span>
+          <select
+            value={scheduleId}
+            onChange={(e) => handleScheduleChange(e.target.value)}
+            className="h-10 w-full rounded-xl border px-3.5 text-sm outline-none transition-colors focus:border-[var(--color-h2)]"
+            style={{
+              backgroundColor: 'var(--bg-paper)',
+              borderColor: 'var(--border-mid)',
+              color: 'var(--color-text)',
+            }}
+          >
+            <option value="">
+              {isEn ? '— Do not link to a specific meeting —' : '（不关联特定组会）'}
+            </option>
+            {sortedSchedules.map((s) => {
+              const label = isEn ? s.title_en : s.title;
+              const statusTag = s.status === 'upcoming' ? (isEn ? 'Upcoming' : '即将举行') : (isEn ? 'Completed' : '已结束');
+              return (
+                <option key={s.id} value={s.id}>
+                  {`${s.date} · ${label} [${statusTag}]`}
+                </option>
+              );
+            })}
+          </select>
+          <p className="m-0 text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
+            {isEn
+              ? 'Selecting a meeting automatically fills its date and displays this report inside that meeting’s “View Report” section.'
+              : '选择后将自动填入该次组会日期；审核合并后，文档会出现在该次组会的「查看汇报」中。'}
+          </p>
+        </label>
+
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-[13px] font-semibold" style={{ color: 'var(--color-main-title)' }}>
@@ -360,27 +419,26 @@ export function SubmitPage() {
 
           <label className="block space-y-1.5">
             <span className="text-[13px] font-semibold" style={{ color: 'var(--color-main-title)' }}>
-              {isEn ? 'Speaker *' : '汇报人 *'}
+              {isEn ? 'Speaker (locked to your account)' : '汇报人（默认本人，不可修改）'}
             </span>
             <input
               type="text"
-              list="lab-speakers-list"
-              value={speaker}
-              onChange={(e) => setSpeaker(e.target.value)}
-              placeholder={isEn ? 'e.g. San Zhang' : '选择或输入姓名，如 张三'}
-              required
-              className="h-10 w-full rounded-xl border px-3.5 text-sm outline-none transition-colors focus:border-[var(--color-h2)]"
+              value={lockedSpeaker}
+              readOnly
+              disabled
+              aria-readonly="true"
+              className="h-10 w-full cursor-not-allowed rounded-xl border px-3.5 text-sm font-medium opacity-85 outline-none"
               style={{
-                backgroundColor: 'var(--bg-paper)',
+                backgroundColor: 'var(--bg-subtle)',
                 borderColor: 'var(--border-mid)',
-                color: 'var(--color-text)',
+                color: 'var(--color-main-title)',
               }}
             />
-            <datalist id="lab-speakers-list">
-              {members.map((m) => (
-                <option key={m.id} value={isEn ? m.name_en : m.name} />
-              ))}
-            </datalist>
+            <p className="m-0 text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
+              {isEn
+                ? 'Automatically archived under your signed-in account and cannot be modified.'
+                : '默认归档至您本人名下，不可修改（服务端同步校验）。'}
+            </p>
           </label>
         </div>
 

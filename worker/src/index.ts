@@ -1190,7 +1190,10 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
   }
 
   const date = String(form.get('date') || '').trim();
-  const speaker = String(form.get('speaker') || authed.name).trim();
+  // Speaker is strictly locked to the authenticated member account (ignore any client-supplied value)
+  const speaker = authed.name.trim();
+  const speakerId = authed.member_id || authed.id;
+  const scheduleIdRaw = String(form.get('scheduleId') || '').trim();
   const title = String(form.get('title') || '').trim();
   const titleEn = String(form.get('title_en') || '').trim();
   const summary = String(form.get('summary') || '').trim();
@@ -1199,6 +1202,17 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return jsonResponse({ ok: false, error: '日期格式应为 YYYY-MM-DD。' }, 400, origin, env);
   if (!speaker || !title) return jsonResponse({ ok: false, error: '汇报人与标题为必填项。' }, 400, origin, env);
+
+  let linkedSchedule: { id: string; date: string; title: string } | null = null;
+  if (scheduleIdRaw) {
+    const found = await env.DB.prepare('SELECT id, date, title FROM schedules WHERE id = ?1')
+      .bind(scheduleIdRaw)
+      .first<{ id: string; date: string; title: string }>();
+    if (!found) {
+      return jsonResponse({ ok: false, error: '所选组会不存在或已被删除，请刷新页面后重试。' }, 400, origin, env);
+    }
+    linkedSchedule = found;
+  }
 
   const files = form.getAll('files').filter((entry): entry is File => entry instanceof File && entry.size > 0);
   if (files.length === 0) return jsonResponse({ ok: false, error: '请至少上传一个汇报文件。' }, 400, origin, env);
@@ -1255,7 +1269,8 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
       title,
       ...(titleEn ? { title_en: titleEn } : {}),
       speaker,
-      ...(authed.member_id ? { speakerId: authed.member_id } : {}),
+      speakerId,
+      ...(linkedSchedule ? { scheduleId: linkedSchedule.id, scheduleTitle: linkedSchedule.title } : {}),
       date,
       tags,
       summary,
@@ -1291,7 +1306,8 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
         method: 'PATCH',
         body: JSON.stringify({ sha: newCommit.sha }),
       });
-      return jsonResponse({ ok: true, mode: 'direct', submissionId, folder, fileCount: sanitizedFiles.length, message: '提交成功！已直接归档并触发自动构建。' }, 200, origin, env);
+      const schHint = linkedSchedule ? `已关联至组会「${linkedSchedule.title}」。` : '';
+      return jsonResponse({ ok: true, mode: 'direct', submissionId, folder, fileCount: sanitizedFiles.length, message: `提交成功！已直接归档并触发自动构建。${schHint}` }, 200, origin, env);
     }
 
     await ghJson(env, '/git/refs', {
@@ -1309,6 +1325,7 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
           '',
           `- **日期**：${date}`,
           `- **汇报人**：${speaker}`,
+          linkedSchedule ? `- **关联组会**：${linkedSchedule.title} (\`${linkedSchedule.id}\`)` : '',
           `- **主题**：${title}`,
           `- **标签**：${tags.length ? tags.join('、') : '（未填写）'}`,
           `- **附件数**：${sanitizedFiles.length}`,
@@ -1317,8 +1334,9 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
       }),
     });
 
+    const schHint = linkedSchedule ? `已关联至组会「${linkedSchedule.title}」，管理员合并后将自动出现在该场组会的「查看汇报」中。` : '等待管理员审核合并后自动上线主页。';
     return jsonResponse(
-      { ok: true, mode: 'pr', prNumber: pr.number, submissionId, folder, fileCount: sanitizedFiles.length, message: `提交成功！编号 #${pr.number}，等待管理员审核合并后自动上线主页。` },
+      { ok: true, mode: 'pr', prNumber: pr.number, submissionId, folder, fileCount: sanitizedFiles.length, message: `提交成功！编号 #${pr.number}，${schHint}` },
       200,
       origin,
       env,

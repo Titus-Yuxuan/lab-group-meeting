@@ -30,6 +30,8 @@ export interface ReportItem {
   speaker_en: string;
   speakerId: string;
   speakerRegistered: boolean;
+  scheduleId?: string;
+  scheduleTitle?: string;
   tags: string[];
   summary: string;
   summary_en: string;
