@@ -82,9 +82,18 @@ CREATE TABLE IF NOT EXISTS resources (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS submission_requests (
+  request_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'processing',
+  response_json TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_status ON users(status);
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_schedules_date ON schedules(date DESC);
 CREATE INDEX IF NOT EXISTS idx_publications_year ON publications(year DESC);
 CREATE INDEX IF NOT EXISTS idx_resources_order ON resources(sort_order ASC, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_submission_requests_created ON submission_requests(created_at);

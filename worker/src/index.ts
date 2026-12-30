@@ -1242,6 +1242,7 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
   const summary = String(form.get('summary') || '').trim();
   const tagsRaw = String(form.get('tags') || '').trim();
   const linksRaw = String(form.get('links') || '').trim();
+  const requestId = String(form.get('requestId') || '').trim().slice(0, 80);
 
   let linkedSchedule: { id: string; date: string; title: string } | null = null;
   if (scheduleIdRaw) {
@@ -1260,6 +1261,71 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
 
   const files = form.getAll('files').filter((entry): entry is File => entry instanceof File && entry.size > 0);
   if (files.length === 0) return jsonResponse({ ok: false, error: '请至少上传一个汇报文件。' }, 400, origin, env);
+
+  // Idempotency guard: prevent duplicate submissions from double-clicks / retries
+  let claimedRequest = false;
+  if (requestId) {
+    const nowIso = new Date().toISOString();
+    const insertRes = await env.DB.prepare(
+      `INSERT OR IGNORE INTO submission_requests (request_id, user_id, status, response_json, created_at)
+       VALUES (?1, ?2, 'processing', '', ?3)`,
+    )
+      .bind(requestId, authed.id, nowIso)
+      .run();
+
+    if ((insertRes.meta?.changes ?? 0) > 0) {
+      claimedRequest = true;
+    } else {
+      const existing = await env.DB.prepare(
+        'SELECT user_id, status, response_json, created_at FROM submission_requests WHERE request_id = ?1',
+      )
+        .bind(requestId)
+        .first<{ user_id: string; status: string; response_json: string; created_at: string }>();
+      if (existing) {
+        if (existing.user_id !== authed.id) {
+          return jsonResponse({ ok: false, error: '请求标识冲突，请刷新页面后重试。' }, 409, origin, env);
+        }
+        if (existing.status === 'done' && existing.response_json) {
+          try {
+            const cached = JSON.parse(existing.response_json) as Record<string, unknown>;
+            return jsonResponse({ ...cached, deduplicated: true }, 200, origin, env);
+          } catch {
+            // fall through if cached json is corrupt
+          }
+        }
+        const ageMs = Date.now() - Date.parse(existing.created_at || '');
+        if (existing.status === 'processing' && Number.isFinite(ageMs) && ageMs < 3 * 60 * 1000) {
+          return jsonResponse(
+            { ok: false, error: '该次提交正在处理中，请勿重复上传，稍候即可完成。' },
+            409,
+            origin,
+            env,
+          );
+        }
+        // Stale lock (> 3 min): reclaim it
+        await env.DB.prepare(
+          `UPDATE submission_requests SET status='processing', response_json='', created_at=?1 WHERE request_id=?2`,
+        )
+          .bind(nowIso, requestId)
+          .run();
+        claimedRequest = true;
+      }
+    }
+  }
+
+  const releaseClaim = async () => {
+    if (!claimedRequest || !requestId) return;
+    await env.DB.prepare('DELETE FROM submission_requests WHERE request_id = ?1').bind(requestId).run().catch(() => {});
+  };
+  const completeClaim = async (payload: Record<string, unknown>) => {
+    if (!claimedRequest || !requestId) return;
+    await env.DB.prepare(
+      `UPDATE submission_requests SET status='done', response_json=?1 WHERE request_id=?2`,
+    )
+      .bind(JSON.stringify(payload), requestId)
+      .run()
+      .catch(() => {});
+  };
 
   const maxFileBytes = Number(env.MAX_FILE_MB || 25) * 1024 * 1024;
   const maxTotalBytes = Number(env.MAX_TOTAL_MB || 25) * 1024 * 1024;
@@ -1353,19 +1419,16 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
       });
       const schHint = linkedSchedule ? `已关联至组会「${linkedSchedule.title}」。` : '';
       const adminHint = !autoMerge && isUserAdmin(authed) ? '管理员免审核，' : '';
-      return jsonResponse(
-        {
-          ok: true,
-          mode: 'direct',
-          submissionId,
-          folder,
-          fileCount: sanitizedFiles.length,
-          message: `提交成功！${adminHint}已直接归档并触发自动构建上线。${schHint}`,
-        },
-        200,
-        origin,
-        env,
-      );
+      const okPayload = {
+        ok: true,
+        mode: 'direct',
+        submissionId,
+        folder,
+        fileCount: sanitizedFiles.length,
+        message: `提交成功！${adminHint}已直接归档并触发自动构建上线（约 25 秒～2 分钟生效）。${schHint}`,
+      };
+      await completeClaim(okPayload);
+      return jsonResponse(okPayload, 200, origin, env);
     }
 
     await ghJson(env, '/git/refs', {
@@ -1392,14 +1455,20 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
       }),
     });
 
-    const schHint = linkedSchedule ? `已关联至组会「${linkedSchedule.title}」，管理员合并后将自动出现在该场组会的「查看汇报」中。` : '等待管理员审核合并后自动上线主页。';
-    return jsonResponse(
-      { ok: true, mode: 'pr', prNumber: pr.number, submissionId, folder, fileCount: sanitizedFiles.length, message: `提交成功！编号 #${pr.number}，${schHint}` },
-      200,
-      origin,
-      env,
-    );
+    const schHint = linkedSchedule ? `已关联至组会「${linkedSchedule.title}」，管理员审核通过后约 25 秒～2 分钟上线至该场组会。` : '等待管理员审核通过后约 25 秒～2 分钟上线主页。';
+    const okPayload = {
+      ok: true,
+      mode: 'pr',
+      prNumber: pr.number,
+      submissionId,
+      folder,
+      fileCount: sanitizedFiles.length,
+      message: `提交成功！编号 #${pr.number}，${schHint}`,
+    };
+    await completeClaim(okPayload);
+    return jsonResponse(okPayload, 200, origin, env);
   } catch (err: any) {
+    await releaseClaim();
     return jsonResponse({ ok: false, error: '服务器提交失败，请稍后重试。', detail: err?.message ? String(err.message).slice(0, 200) : undefined }, 502, origin, env);
   }
 }

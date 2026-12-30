@@ -22,6 +22,13 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function makeRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 const PRESET_TAGS = ['文献精读', '实验进展', '基线复现', '工具演示', 'HTML报告', '专题讨论'];
 
 interface SubmitResult {
@@ -31,9 +38,12 @@ interface SubmitResult {
   submissionId?: string;
   folder?: string;
   fileCount?: number;
+  deduplicated?: boolean;
   message?: string;
   error?: string;
 }
+
+type UploadPhase = 'idle' | 'uploading' | 'archiving' | 'done';
 
 export function SubmitPage() {
   const { isEn, prefix } = useApp();
@@ -69,8 +79,28 @@ export function SubmitPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadPhase, setUploadPhase] = useState<UploadPhase>('idle');
+  const [uploadPct, setUploadPct] = useState(0);
+  const [uploadedBytes, setUploadedBytes] = useState(0);
+  const [uploadTotalBytes, setUploadTotalBytes] = useState(0);
+  const [uploadSpeedBps, setUploadSpeedBps] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
   const [result, setResult] = useState<SubmitResult | null>(null);
+
+  const inFlightRef = useRef(false);
+  const requestIdRef = useRef<string>(makeRequestId());
+  const progressStartRef = useRef<{ ts: number; bytes: number }>({ ts: 0, bytes: 0 });
+
+  // Warn user if attempting to close/refresh page while upload is in progress
+  useEffect(() => {
+    if (!submitting) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [submitting]);
 
   const selectedSchedule = useMemo(
     () => sortedSchedules.find((s) => s.id === scheduleId) || null,
@@ -93,6 +123,7 @@ export function SubmitPage() {
   const totalPct = Math.min(100, Math.round((totalBytes / maxTotalBytes) * 100));
 
   const addFiles = (incoming: FileList | File[]) => {
+    if (submitting || inFlightRef.current) return;
     setErrorMsg('');
     const next = [...files];
     for (const f of Array.from(incoming)) {
@@ -126,14 +157,18 @@ export function SubmitPage() {
       );
       return;
     }
+    requestIdRef.current = makeRequestId();
     setFiles(next);
   };
 
   const removeFile = (idx: number) => {
+    if (submitting || inFlightRef.current) return;
+    requestIdRef.current = makeRequestId();
     setFiles((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const togglePresetTag = (tag: string) => {
+    if (submitting || inFlightRef.current) return;
     const arr = tags
       .split(/[,，、;；]/)
       .map((s) => s.trim())
@@ -148,11 +183,13 @@ export function SubmitPage() {
   const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragging(false);
+    if (submitting || inFlightRef.current) return;
     if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
   };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current || submitting) return;
     setErrorMsg('');
     setResult(null);
 
@@ -182,6 +219,7 @@ export function SubmitPage() {
     }
 
     const form = new FormData();
+    form.append('requestId', requestIdRef.current);
     form.append('date', submitDate);
     form.append('speaker', lockedSpeaker.trim());
     if (scheduleId) {
@@ -195,14 +233,71 @@ export function SubmitPage() {
     if (!isMember && passcode.trim()) form.append('passcode', passcode.trim());
     for (const f of files) form.append('files', f, f.name);
 
+    inFlightRef.current = true;
     setSubmitting(true);
+    setUploadPhase('uploading');
+    setUploadPct(0);
+    setUploadedBytes(0);
+    setUploadTotalBytes(totalBytes);
+    setUploadSpeedBps(0);
+    progressStartRef.current = { ts: Date.now(), bytes: 0 };
+
     try {
-      const res = await fetch(endpoint, { method: 'POST', headers: authHeaders(), body: form });
-      const data = (await res.json().catch(() => ({}))) as SubmitResult;
-      if (!res.ok || !data.ok) {
+      const outcome = await new Promise<{ status: number; data: SubmitResult }>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', endpoint, true);
+        xhr.timeout = 180000;
+        const hdrs = authHeaders();
+        for (const [k, v] of Object.entries(hdrs)) {
+          xhr.setRequestHeader(k, v);
+        }
+
+        xhr.upload.onprogress = (ev) => {
+          if (!ev.lengthComputable || ev.total <= 0) return;
+          const now = Date.now();
+          const elapsedSec = Math.max(0.25, (now - progressStartRef.current.ts) / 1000);
+          const speed = ev.loaded / elapsedSec;
+          setUploadedBytes(ev.loaded);
+          setUploadTotalBytes(ev.total);
+          setUploadSpeedBps(speed);
+          // Map real byte upload progress to 0% -> 75%
+          const pct = Math.min(75, Math.round((ev.loaded / ev.total) * 75));
+          setUploadPct(pct);
+          if (ev.loaded >= ev.total) {
+            setUploadPhase('archiving');
+            setUploadPct(82);
+          }
+        };
+
+        xhr.upload.onload = () => {
+          setUploadPhase('archiving');
+          setUploadPct((prev) => Math.max(prev, 82));
+        };
+
+        xhr.onload = () => {
+          let parsed: SubmitResult = { ok: false };
+          try {
+            parsed = JSON.parse(xhr.responseText || '{}') as SubmitResult;
+          } catch {
+            parsed = { ok: false };
+          }
+          resolve({ status: xhr.status, data: parsed });
+        };
+
+        xhr.onerror = () => reject(new Error('network'));
+        xhr.ontimeout = () => reject(new Error('timeout'));
+        xhr.send(form);
+      });
+
+      const { status, data } = outcome;
+      if (status < 200 || status >= 300 || !data.ok) {
+        setUploadPhase('idle');
         setErrorMsg(data.error || (isEn ? 'Submission failed.' : '提交失败，请稍后重试。'));
         return;
       }
+
+      setUploadPhase('done');
+      setUploadPct(100);
       setResult(data);
       setCustomTitle('');
       setTitleEn('');
@@ -211,17 +306,29 @@ export function SubmitPage() {
       setLinks('');
       setPasscode('');
       setFiles([]);
+      requestIdRef.current = makeRequestId();
       toast.success(
         isEn ? 'Report Submitted' : '提交成功',
         { description: data.message },
       );
-    } catch {
-      setErrorMsg(
-        isEn
-          ? 'Network error. Please verify your connection and try again.'
-          : '网络请求失败，请检查网络连接或稍后重试。',
-      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err: any) {
+      setUploadPhase('idle');
+      if (err?.message === 'timeout') {
+        setErrorMsg(
+          isEn
+            ? 'Upload timed out. Check your network and try again — duplicate submissions are automatically prevented.'
+            : '上传超时，请检查网络后重试（服务端已开启防重，不会产生重复记录）。',
+        );
+      } else {
+        setErrorMsg(
+          isEn
+            ? 'Network error. Please verify your connection and try again.'
+            : '网络请求失败，请检查网络连接或稍后重试。',
+        );
+      }
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -352,6 +459,7 @@ export function SubmitPage() {
 
       {/* Main Submission Form */}
       <form onSubmit={onSubmit} className="paper-sheet space-y-6 p-6 sm:p-9">
+        <fieldset disabled={submitting} className="min-w-0 space-y-6 border-0 p-0 m-0 disabled:opacity-75">
         <label className="block space-y-1.5">
           <span className="text-[13px] font-semibold" style={{ color: 'var(--color-main-title)' }}>
             {isEn ? 'Associated Group Meeting (recommended)' : '关联组会（选择具体某一次组会）'}
@@ -668,6 +776,63 @@ export function SubmitPage() {
           />
         </label>
 
+        </fieldset>
+
+        {/* Live two-stage upload progress bar */}
+        {submitting && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="space-y-2.5 rounded-xl border p-4"
+            style={{
+              backgroundColor: 'var(--bg-subtle)',
+              borderColor: 'var(--border-mid)',
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold" style={{ color: 'var(--color-main-title)' }}>
+                {uploadPhase === 'archiving'
+                  ? isEn
+                    ? 'Files received — archiving to repository, please do not close or resubmit...'
+                    : '文件已送达服务器，正在写入归档仓库，请勿重复提交或关闭页面…'
+                  : isEn
+                    ? 'Uploading report files...'
+                    : '正在上传汇报文件，请勿重复点击或关闭页面…'}
+              </span>
+              <span className="font-mono tabular-nums" style={{ color: 'var(--color-accent)' }}>
+                {uploadPct}%
+              </span>
+            </div>
+
+            <div className="h-2.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--border-light)' }}>
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${uploadPhase === 'archiving' ? 'animate-pulse' : ''}`}
+                style={{
+                  width: `${Math.max(4, uploadPct)}%`,
+                  backgroundColor: uploadPhase === 'archiving' ? 'var(--color-accent)' : '#1E3246',
+                }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
+              <span>
+                {formatSize(uploadedBytes)} / {formatSize(uploadTotalBytes || totalBytes)}
+              </span>
+              <span>
+                {uploadPhase === 'archiving'
+                  ? isEn
+                    ? 'Step 2/2 · Writing GitHub archive'
+                    : '阶段 2/2 · 正在归档入库'
+                  : uploadSpeedBps > 0
+                    ? `${formatSize(uploadSpeedBps)}/s`
+                    : isEn
+                      ? 'Preparing...'
+                      : '正在建立连接...'}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Authenticated member badge + Submit */}
         <div
           className="flex flex-col gap-4 border-t pt-5 sm:flex-row sm:items-center sm:justify-between"
@@ -695,9 +860,13 @@ export function SubmitPage() {
             icon={<IconUpload className="h-4 w-4" />}
           >
             {submitting
-              ? isEn
-                ? 'Uploading...'
-                : '正在提交...'
+              ? uploadPhase === 'archiving'
+                ? isEn
+                  ? 'Archiving...'
+                  : '正在归档...'
+                : isEn
+                  ? `Uploading ${uploadPct}%`
+                  : `上传中 ${uploadPct}%`
               : isEn
                 ? 'Submit Report'
                 : '提交汇报'}
