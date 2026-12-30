@@ -405,13 +405,13 @@ export function AdminPage() {
                         <div className="flex flex-wrap items-center gap-1.5 font-semibold" style={{ color: 'var(--color-main-title)' }}>
                           <span>{u.name}</span>
                           {u.name_en && <span className="text-xs font-normal" style={{ color: 'var(--color-muted)' }}>({u.name_en})</span>}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
                           {u.is_super_admin ? (
                             <span className="acad-badge acad-badge-ochre text-[10px]">超管</span>
                           ) : u.is_admin ? (
                             <span className="acad-badge acad-badge-plum text-[10px]">管理员</span>
                           ) : null}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
                           <span>{u.role} {u.year && `· ${u.year}`}</span>
                           <span className={`acad-badge text-[10px] ${u.is_lab_member ? 'acad-badge-navy' : ''}`}>
                             {u.is_lab_member ? '课题组成员' : '非成员'}
