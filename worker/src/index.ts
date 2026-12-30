@@ -751,6 +751,277 @@ async function handleAdminUpdateEmail(
   return jsonResponse({ ok: true, email: newEmail, message: '绑定邮箱已更新。' }, 200, origin, env);
 }
 
+async function handleAdminCreateUser(
+  request: Request,
+  env: Env,
+  origin: string | null,
+): Promise<Response> {
+  if (!(await isAdminAuthorized(request, env))) {
+    return jsonResponse({ ok: false, error: '无管理员权限。' }, 401, origin, env);
+  }
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ ok: false, error: '请求格式错误。' }, 400, origin, env);
+  }
+
+  const name = String(payload.name || '').trim().slice(0, 40);
+  const studentId = String(payload.student_id || '').trim().slice(0, 40);
+  const email = String(payload.email || '').trim().toLowerCase().slice(0, 120);
+  const password = String(payload.password || '');
+  const nameEn = String(payload.name_en || '').trim().slice(0, 60);
+  const role = String(payload.role || 'Master').trim();
+  const status = String(payload.status || 'approved').trim();
+  const isLabMember = payload.is_lab_member === false || payload.is_lab_member === 0 ? 0 : 1;
+  const yearRaw = String(payload.year || '').trim();
+  const year = /^\d{4}$/.test(yearRaw) ? yearRaw : '';
+  const focus = splitList(String(payload.focus || '')).join('，');
+  const homepage = safeHttpUrl(String(payload.homepage || ''));
+  const bio = String(payload.bio || '').trim().slice(0, 400);
+
+  if (!name) return jsonResponse({ ok: false, error: '请填写姓名。' }, 400, origin, env);
+  if (!studentId) return jsonResponse({ ok: false, error: '请填写学号。' }, 400, origin, env);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return jsonResponse({ ok: false, error: '请填写有效的邮箱地址。' }, 400, origin, env);
+  }
+  if (password.length < 6) {
+    return jsonResponse({ ok: false, error: '初始密码至少需要 6 位字符。' }, 400, origin, env);
+  }
+  if (!ROLE_META[role]) return jsonResponse({ ok: false, error: '请选择有效的成员身份。' }, 400, origin, env);
+  if (!['pending', 'approved', 'rejected', 'disabled'].includes(status)) {
+    return jsonResponse({ ok: false, error: '无效的账号状态。' }, 400, origin, env);
+  }
+  if (String(payload.homepage || '').trim() && !homepage) {
+    return jsonResponse({ ok: false, error: '个人主页请填写以 http:// 或 https:// 开头的链接。' }, 400, origin, env);
+  }
+
+  const dupStudent = await env.DB.prepare('SELECT id FROM users WHERE student_id = ?1')
+    .bind(studentId)
+    .first<{ id: string }>();
+  if (dupStudent) {
+    return jsonResponse({ ok: false, field: 'student_id', error: '该学号已注册' }, 409, origin, env);
+  }
+  const dupEmail = await env.DB.prepare('SELECT id FROM users WHERE email = ?1')
+    .bind(email)
+    .first<{ id: string }>();
+  if (dupEmail) {
+    return jsonResponse({ ok: false, field: 'email', error: '该邮箱已注册' }, 409, origin, env);
+  }
+
+  const id = `u-${randomShortId()}${randomShortId()}`;
+  const passwordHash = await hashPassword(password);
+  const nowIso = new Date().toISOString();
+  let memberId = '';
+  let memberPrError = '';
+
+  if (status === 'approved' && isLabMember === 1 && env.GITHUB_TOKEN) {
+    try {
+      const created = await createMemberJsonPR(env, {
+        name,
+        name_en: nameEn,
+        role,
+        year,
+        focus: splitList(focus),
+        email: '',
+        homepage,
+        bio,
+        sourceLabel: '管理员后台直接新增',
+        forceDirect: true,
+      });
+      memberId = created.memberId;
+    } catch (err: any) {
+      memberPrError = String(err?.message || '').slice(0, 150);
+    }
+  }
+
+  await env.DB.prepare(
+    `INSERT INTO users (
+      id, student_id, email, name, name_en, role, is_admin, is_lab_member, year, focus, homepage, bio,
+      password_hash, status, member_id, created_at, reviewed_at, review_note
+    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, '')`,
+  )
+    .bind(
+      id,
+      studentId,
+      email,
+      name,
+      nameEn,
+      role,
+      isLabMember,
+      year,
+      focus,
+      homepage,
+      bio,
+      passwordHash,
+      status,
+      memberId,
+      nowIso,
+      status === 'pending' ? '' : nowIso,
+    )
+    .run();
+
+  const created = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(id).first<UserRow>();
+  return jsonResponse(
+    {
+      ok: true,
+      user: created ? toPublicUser(created) : undefined,
+      memberPrError: memberPrError || undefined,
+      message:
+        status === 'approved' && isLabMember === 1 && !memberPrError
+          ? '已新增用户，并同步写入「课题组成员」卡片（约 1 分钟上线）。'
+          : memberPrError
+            ? `已新增用户，但成员卡片写入失败：${memberPrError}`
+            : '已新增用户。',
+    },
+    201,
+    origin,
+    env,
+  );
+}
+
+async function handleAdminUpdateUser(
+  request: Request,
+  env: Env,
+  origin: string | null,
+  userId: string,
+): Promise<Response> {
+  if (!(await isAdminAuthorized(request, env))) {
+    return jsonResponse({ ok: false, error: '无管理员权限。' }, 401, origin, env);
+  }
+  const existing = await env.DB.prepare('SELECT * FROM users WHERE id = ?1')
+    .bind(userId)
+    .first<UserRow>();
+  if (!existing) return jsonResponse({ ok: false, error: '未找到该用户。' }, 404, origin, env);
+
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ ok: false, error: '请求格式错误。' }, 400, origin, env);
+  }
+
+  const name = payload.name !== undefined ? String(payload.name).trim().slice(0, 40) : existing.name;
+  const studentId = payload.student_id !== undefined ? String(payload.student_id).trim().slice(0, 40) : existing.student_id;
+  const email = payload.email !== undefined ? String(payload.email).trim().toLowerCase().slice(0, 120) : existing.email;
+  const nameEn = payload.name_en !== undefined ? String(payload.name_en).trim().slice(0, 60) : existing.name_en;
+  const role = payload.role !== undefined ? String(payload.role).trim() : existing.role;
+  const status = payload.status !== undefined ? String(payload.status).trim() : existing.status;
+  const isLabMember =
+    payload.is_lab_member !== undefined
+      ? payload.is_lab_member === false || payload.is_lab_member === 0
+        ? 0
+        : 1
+      : existing.is_lab_member;
+  const yearRaw = payload.year !== undefined ? String(payload.year).trim() : existing.year;
+  const year = yearRaw === '' || /^\d{4}$/.test(yearRaw) ? yearRaw : existing.year;
+  const focus = payload.focus !== undefined ? splitList(String(payload.focus)).join('，') : existing.focus;
+  const homepageRaw = payload.homepage !== undefined ? String(payload.homepage).trim() : existing.homepage;
+  const homepage = homepageRaw ? safeHttpUrl(homepageRaw) : '';
+  const bio = payload.bio !== undefined ? String(payload.bio).trim().slice(0, 400) : existing.bio;
+  const newPassword = payload.password !== undefined ? String(payload.password) : '';
+
+  if (!name) return jsonResponse({ ok: false, error: '姓名不能为空。' }, 400, origin, env);
+  if (!studentId) return jsonResponse({ ok: false, error: '学号不能为空。' }, 400, origin, env);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return jsonResponse({ ok: false, error: '邮箱格式不正确。' }, 400, origin, env);
+  }
+  if (!ROLE_META[role]) return jsonResponse({ ok: false, error: '请选择有效的成员身份。' }, 400, origin, env);
+  if (!['pending', 'approved', 'rejected', 'disabled'].includes(status)) {
+    return jsonResponse({ ok: false, error: '无效的账号状态。' }, 400, origin, env);
+  }
+  if (homepageRaw && !homepage) {
+    return jsonResponse({ ok: false, error: '个人主页请填写以 http:// 或 https:// 开头的链接。' }, 400, origin, env);
+  }
+  if (newPassword && newPassword.length < 6) {
+    return jsonResponse({ ok: false, error: '新密码至少需要 6 位字符。' }, 400, origin, env);
+  }
+
+  const dupStudent = await env.DB.prepare('SELECT id FROM users WHERE student_id = ?1 AND id != ?2')
+    .bind(studentId, userId)
+    .first<{ id: string }>();
+  if (dupStudent) {
+    return jsonResponse({ ok: false, field: 'student_id', error: '该学号已注册' }, 409, origin, env);
+  }
+  const dupEmail = await env.DB.prepare('SELECT id FROM users WHERE email = ?1 AND id != ?2')
+    .bind(email, userId)
+    .first<{ id: string }>();
+  if (dupEmail) {
+    return jsonResponse({ ok: false, field: 'email', error: '该邮箱已注册' }, 409, origin, env);
+  }
+
+  let memberId = existing.member_id || '';
+  let memberPrError = '';
+  if (status === 'approved' && isLabMember === 1 && !memberId && env.GITHUB_TOKEN) {
+    try {
+      const created = await createMemberJsonPR(env, {
+        name,
+        name_en: nameEn,
+        role,
+        year,
+        focus: splitList(focus),
+        email: '',
+        homepage,
+        bio,
+        sourceLabel: '管理员编辑用户资料',
+        forceDirect: true,
+      });
+      memberId = created.memberId;
+    } catch (err: any) {
+      memberPrError = String(err?.message || '').slice(0, 150);
+    }
+  }
+
+  const passwordHash = newPassword ? await hashPassword(newPassword) : existing.password_hash;
+  const reviewedAt =
+    status !== existing.status && status !== 'pending' ? new Date().toISOString() : existing.reviewed_at;
+
+  await env.DB.prepare(
+    `UPDATE users SET
+      student_id = ?1, email = ?2, name = ?3, name_en = ?4, role = ?5,
+      is_lab_member = ?6, year = ?7, focus = ?8, homepage = ?9, bio = ?10,
+      password_hash = ?11, status = ?12, member_id = ?13, reviewed_at = ?14
+     WHERE id = ?15`,
+  )
+    .bind(
+      studentId,
+      email,
+      name,
+      nameEn,
+      role,
+      isLabMember,
+      year,
+      focus,
+      homepage,
+      bio,
+      passwordHash,
+      status,
+      memberId,
+      reviewedAt,
+      userId,
+    )
+    .run();
+
+  if (status !== 'approved') {
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(userId).run();
+  }
+
+  const updated = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(userId).first<UserRow>();
+  return jsonResponse(
+    {
+      ok: true,
+      user: updated ? toPublicUser(updated) : undefined,
+      memberPrError: memberPrError || undefined,
+      message: memberPrError
+        ? `用户信息已保存，但成员卡片写入失败：${memberPrError}`
+        : '用户信息已更新。',
+    },
+    200,
+    origin,
+    env,
+  );
+}
+
 async function handleAdminDeleteUser(
   request: Request,
   env: Env,
@@ -1120,6 +1391,13 @@ export default {
     }
     if (method === 'GET' && pathname === '/admin/users') {
       return handleAdminListUsers(request, env, origin);
+    }
+    if (method === 'POST' && pathname === '/admin/users') {
+      return handleAdminCreateUser(request, env, origin);
+    }
+    const updateMatch = pathname.match(/^\/admin\/users\/([^/]+)$/);
+    if (method === 'PATCH' && updateMatch) {
+      return handleAdminUpdateUser(request, env, origin, decodeURIComponent(updateMatch[1]));
     }
     const approveMatch = pathname.match(/^\/admin\/users\/([^/]+)\/approve$/);
     if (method === 'POST' && approveMatch) {
