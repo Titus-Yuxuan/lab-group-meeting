@@ -46,6 +46,7 @@ interface UserRow {
   name_en: string;
   role: string;
   is_admin: number;
+  is_lab_member: number;
   year: string;
   focus: string;
   homepage: string;
@@ -191,6 +192,7 @@ function toPublicUser(u: UserRow) {
     name_en: u.name_en,
     role: u.role,
     is_admin: Boolean(u.is_admin),
+    is_lab_member: u.is_lab_member !== 0,
     year: u.year,
     focus: u.focus,
     homepage: u.homepage,
@@ -323,6 +325,7 @@ async function createMemberJsonPR(
     bio: string;
     student_id?: string;
     sourceLabel: string;
+    forceDirect?: boolean;
   },
 ): Promise<{ mode: 'pr' | 'direct'; memberId: string; prNumber?: number }> {
   const roleInfo = ROLE_META[memberInput.role] || ROLE_META.Master;
@@ -390,7 +393,7 @@ async function createMemberJsonPR(
     }),
   });
 
-  const autoMerge = String(env.AUTO_MERGE || 'false').toLowerCase() === 'true';
+  const autoMerge = memberInput.forceDirect || String(env.AUTO_MERGE || 'false').toLowerCase() === 'true';
   if (autoMerge) {
     await ghJson(env, `/git/refs/heads/${encodeURIComponent(baseBranch)}`, {
       method: 'PATCH',
@@ -445,6 +448,7 @@ async function handleRegister(request: Request, env: Env, origin: string | null)
   const password = String(payload.password || '');
   const nameEn = String(payload.name_en || '').trim().slice(0, 60);
   const role = String(payload.role || 'Master').trim();
+  const isLabMember = payload.is_lab_member === false || payload.is_lab_member === 0 ? 0 : 1;
   const yearRaw = String(payload.year || '').trim();
   const year = /^\d{4}$/.test(yearRaw) ? yearRaw : '';
   const focus = splitList(String(payload.focus || '')).join('，');
@@ -498,11 +502,11 @@ async function handleRegister(request: Request, env: Env, origin: string | null)
   try {
     await env.DB.prepare(
       `INSERT INTO users (
-        id, student_id, email, name, name_en, role, is_admin, year, focus, homepage, bio,
+        id, student_id, email, name, name_en, role, is_admin, is_lab_member, year, focus, homepage, bio,
         password_hash, status, member_id, created_at, reviewed_at, review_note
-      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, 'pending', '', ?12, '', '')`,
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, ?12, 'pending', '', ?13, '', '')`,
     )
-      .bind(id, studentId, email, name, nameEn, role, year, focus, homepage, bio, passwordHash, nowIso)
+      .bind(id, studentId, email, name, nameEn, role, isLabMember, year, focus, homepage, bio, passwordHash, nowIso)
       .run();
   } catch (err: any) {
     const msg = String(err?.message || '');
@@ -652,9 +656,11 @@ async function handleAdminApprove(
   let memberId = user.member_id || '';
   let prNumber: number | undefined;
   let memberPrError = '';
+  const shouldCreateCard = user.is_lab_member !== 0;
 
-  // Automatically create public member archive JSON PR (without email/student_id)
-  if (!memberId && env.GITHUB_TOKEN) {
+  // Admin approval is already reviewed, so write the public member card directly to main
+  // ONLY when the applicant selected "Yes" for lab member.
+  if (shouldCreateCard && !memberId && env.GITHUB_TOKEN) {
     try {
       const created = await createMemberJsonPR(env, {
         name: user.name,
@@ -666,6 +672,7 @@ async function handleAdminApprove(
         homepage: user.homepage,
         bio: user.bio,
         sourceLabel: '管理员审核通过的注册申请',
+        forceDirect: true,
       });
       memberId = created.memberId;
       prNumber = created.prNumber;
@@ -687,9 +694,11 @@ async function handleAdminApprove(
       memberId,
       prNumber,
       memberPrError: memberPrError || undefined,
-      message: prNumber
-        ? `已通过审核，并自动创建成员档案 PR #${prNumber}（学号与邮箱仅留存在私有数据库）。`
-        : '已通过审核，该成员现在可使用绑定邮箱登录。',
+      message: !shouldCreateCard
+        ? '已通过审核（非课题组成员，未新增成员卡片）。'
+        : memberPrError
+          ? `已通过审核，但成员卡片写入失败：${memberPrError}`
+          : '已通过审核，成员卡片已直接写入仓库，约 1 分钟后自动出现在「课题组成员」页面！',
     },
     200,
     origin,

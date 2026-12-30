@@ -39,6 +39,7 @@ export function AuthPage() {
   const [password2, setPassword2] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [role, setRole] = useState<string>('Master');
+  const [isLabMember, setIsLabMember] = useState<boolean>(true);
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [focus, setFocus] = useState('');
   const [homepage, setHomepage] = useState('');
@@ -111,6 +112,7 @@ export function AuthPage() {
       password,
       name_en: nameEn.trim(),
       role,
+      is_lab_member: isLabMember,
       year: year.trim(),
       focus: focus.trim(),
       homepage: homepage.trim(),
@@ -137,6 +139,7 @@ export function AuthPage() {
     setPassword('');
     setPassword2('');
     setNameEn('');
+    setIsLabMember(true);
     setFocus('');
     setHomepage('');
     setBio('');
@@ -413,6 +416,28 @@ export function AuthPage() {
                 {isEn ? 'Confirm Password *' : '确认密码 *'}
               </label>
               <GlassInput type="password" value={password2} onValueChange={setPassword2} placeholder="••••••" className="w-full" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
+              {isEn ? 'Are you a lab member? *' : '是否为课题组成员？ *'}
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsLabMember(true)}
+                className={`acad-badge cursor-pointer border px-4 py-1.5 text-[13px] ${isLabMember ? 'active' : ''}`}
+              >
+                {isEn ? 'Yes — show card on Members page' : '是（审核通过后加入成员界面）'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsLabMember(false)}
+                className={`acad-badge cursor-pointer border px-4 py-1.5 text-[13px] ${!isLabMember ? 'active' : ''}`}
+              >
+                {isEn ? 'No — account only' : '否（仅开通账号，不新增卡片）'}
+              </button>
             </div>
           </div>
 

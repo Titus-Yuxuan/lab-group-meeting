@@ -195,8 +195,8 @@ export function AdminPage() {
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
           {isEn
-            ? 'Review new registrations stored privately in D1. Approving unlocks login and creates a public member card PR (without student ID or email). Only admins can change bound emails.'
-            : '审核存储在私有 D1 数据库中的注册申请。通过后成员即可正式登录并自动创建不含学号/邮箱的公开成员名片 PR；更改绑定邮箱仅限此处操作。'}
+            ? 'Review new registrations stored privately in D1. Approving unlocks login; if marked as a lab member, their public card (without student ID or email) is added to the Members page immediately.'
+            : '审核存储在私有 D1 数据库中的注册申请。通过后立即解锁登录；若申请人勾选「是（课题组成员）」，将直接写入不含学号/邮箱的成员卡片并自动上线「课题组成员」页面；勾选「否」则不新增卡片。'}
         </p>
       </header>
 
@@ -301,8 +301,11 @@ export function AdminPage() {
                           <div className="font-semibold" style={{ color: 'var(--color-main-title)' }}>
                             {u.name} {u.name_en && <span className="text-xs font-normal text-[var(--color-muted)]">({u.name_en})</span>}
                           </div>
-                          <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                            {u.role} {u.year && `· ${u.year}`}
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                            <span>{u.role} {u.year && `· ${u.year}`}</span>
+                            <span className={`acad-badge text-[10px] ${u.is_lab_member ? 'acad-badge-navy' : ''}`}>
+                              {u.is_lab_member ? '课题组成员' : '非成员'}
+                            </span>
                           </div>
                         </td>
                         <td className="font-mono text-xs">{u.student_id}</td>

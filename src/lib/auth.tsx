@@ -9,6 +9,7 @@ export interface AuthUser {
   name_en: string;
   role: string;
   is_admin: boolean;
+  is_lab_member: boolean;
   year: string;
   focus: string;
   homepage: string;
@@ -36,6 +37,7 @@ interface AuthContextValue {
     password: string;
     name_en?: string;
     role: string;
+    is_lab_member: boolean;
     year?: string;
     focus?: string;
     homepage?: string;
@@ -158,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password: string;
       name_en?: string;
       role: string;
+      is_lab_member: boolean;
       year?: string;
       focus?: string;
       homepage?: string;
