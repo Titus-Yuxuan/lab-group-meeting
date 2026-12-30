@@ -203,11 +203,57 @@ function normalizeMemberLookup(members) {
   return { byId, byName };
 }
 
+function loadRawMembers() {
+  const membersDir = path.join(DATA_DIR, 'members');
+  const roleRank = { PI: 1, Postdoc: 2, PhD: 3, Master: 4, Undergrad: 5, Member: 6, Alumni: 7 };
+  if (fs.existsSync(membersDir)) {
+    const entries = fs
+      .readdirSync(membersDir, { withFileTypes: true })
+      .filter((d) => d.isFile() && d.name.endsWith('.json'))
+      .map((d) => {
+        const fallbackId = path.basename(d.name, '.json');
+        const m = readJsonSafe(path.join(membersDir, d.name), null);
+        if (!m || typeof m !== 'object' || Array.isArray(m) || !m.name) return null;
+        return {
+          id: String(m.id || fallbackId).trim(),
+          name: String(m.name).trim(),
+          name_en: String(m.name_en || m.name).trim(),
+          role: String(m.role || 'Master').trim(),
+          role_zh: String(m.role_zh || m.role || '成员').trim(),
+          role_en: String(m.role_en || m.role || 'Member').trim(),
+          status: String(m.status || (m.role === 'Alumni' ? 'alumni' : 'active')).trim(),
+          year: String(m.year || '').trim(),
+          focus: Array.isArray(m.focus) ? m.focus : [],
+          focus_en: Array.isArray(m.focus_en) ? m.focus_en : Array.isArray(m.focus) ? m.focus : [],
+          email: String(m.email || '').trim(),
+          homepage: String(m.homepage || '').trim(),
+          github: String(m.github || '').trim(),
+          bio: String(m.bio || '').trim(),
+          bio_en: String(m.bio_en || m.bio || '').trim(),
+        };
+      })
+      .filter(Boolean);
+
+    entries.sort((a, b) => {
+      const sa = a.status === 'alumni' ? 1 : 0;
+      const sb = b.status === 'alumni' ? 1 : 0;
+      if (sa !== sb) return sa - sb;
+      const ra = roleRank[a.role] ?? 6;
+      const rb = roleRank[b.role] ?? 6;
+      if (ra !== rb) return ra - rb;
+      if (a.year && b.year && a.year !== b.year) return a.year.localeCompare(b.year);
+      return a.name.localeCompare(b.name, 'zh');
+    });
+    return entries;
+  }
+  return readJsonSafe(path.join(DATA_DIR, 'members.json'), []);
+}
+
 function main() {
   fs.mkdirSync(GEN_DIR, { recursive: true });
   const base = normalizeBase(siteConfig.base);
 
-  const rawMembers = readJsonSafe(path.join(DATA_DIR, 'members.json'), []);
+  const rawMembers = loadRawMembers();
   const lookup = normalizeMemberLookup(rawMembers);
   const reportDirs = findReportDirs();
 

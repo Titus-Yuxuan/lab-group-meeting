@@ -11,6 +11,7 @@ import { ReportsPage } from '@/pages/ReportsPage';
 import { ReportDetailPage } from '@/pages/ReportDetailPage';
 import { MembersPage } from '@/pages/MembersPage';
 import { MemberDetailPage } from '@/pages/MemberDetailPage';
+import { MemberJoinPage } from '@/pages/MemberJoinPage';
 import { SchedulePage } from '@/pages/SchedulePage';
 import { PublicationsPage } from '@/pages/PublicationsPage';
 import { ResourcesPage } from '@/pages/ResourcesPage';
@@ -28,6 +29,8 @@ function AppRoutes() {
         <Route path="/reports/:slug" element={<ReportDetailPage />} />
         <Route path="/members" element={<MembersPage />} />
         <Route path="/members/" element={<MembersPage />} />
+        <Route path="/members/join" element={<MemberJoinPage />} />
+        <Route path="/members/join/" element={<MemberJoinPage />} />
         <Route path="/members/:id" element={<MemberDetailPage />} />
         <Route path="/schedule" element={<SchedulePage />} />
         <Route path="/publications" element={<PublicationsPage />} />
@@ -46,6 +49,8 @@ function AppRoutes() {
         <Route path="/en/reports/:slug" element={<ReportDetailPage />} />
         <Route path="/en/members" element={<MembersPage />} />
         <Route path="/en/members/" element={<MembersPage />} />
+        <Route path="/en/members/join" element={<MemberJoinPage />} />
+        <Route path="/en/members/join/" element={<MemberJoinPage />} />
         <Route path="/en/members/:id" element={<MemberDetailPage />} />
         <Route path="/en/schedule" element={<SchedulePage />} />
         <Route path="/en/publications" element={<PublicationsPage />} />

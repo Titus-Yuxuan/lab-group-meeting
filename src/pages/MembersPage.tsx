@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
+import { IconScholars } from '@/components/AcademicIcons';
 import { members } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 
@@ -30,18 +31,31 @@ export function MembersPage() {
 
   return (
     <div className="space-y-6 pt-3">
-      <header className="border-b pb-5" style={{ borderColor: 'var(--border-mid)' }}>
-        <div className="text-[11px] font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--color-accent)' }}>
-          {isEn ? `Scholars · ${members.length} Members` : `学术团队 · 共 ${members.length} 位成员`}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--border-mid)' }}>
+        <div>
+          <div className="text-[11px] font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--color-accent)' }}>
+            {isEn ? `Scholars · ${members.length} Members` : `学术团队 · 共 ${members.length} 位成员`}
+          </div>
+          <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.6rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
+            {isEn ? 'Group Members' : '课题组成员'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+            {isEn
+              ? 'Click any scholar card to view their complete chronological report archive.'
+              : '点击任意成员卡片，查看该成员的全部历史组会汇报归档。'}
+          </p>
         </div>
-        <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.6rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
-          {isEn ? 'Group Members' : '课题组成员'}
-        </h1>
-        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-          {isEn
-            ? 'Click any scholar card to view their complete chronological report archive.'
-            : '点击任意成员卡片，查看该成员的全部历史组会汇报归档。'}
-        </p>
+
+        <GlassButton
+          asChild
+          size="sm"
+          material="tinted"
+          icon={<IconScholars className="h-3.5 w-3.5" />}
+        >
+          <Link to={`${prefix}/members/join`}>
+            {isEn ? 'Apply to Join' : '申请加入成员'}
+          </Link>
+        </GlassButton>
       </header>
 
       <div>

@@ -134,6 +134,222 @@ async function ghJson<T = any>(env: Env, path: string, init?: RequestInit): Prom
   return res.json() as Promise<T>;
 }
 
+const ROLE_META: Record<string, { role_zh: string; role_en: string; status: 'active' | 'alumni' }> = {
+  PI: { role_zh: '教授 / 课题组负责人', role_en: 'Professor / Principal Investigator', status: 'active' },
+  Postdoc: { role_zh: '博士后', role_en: 'Postdoctoral Fellow', status: 'active' },
+  PhD: { role_zh: '博士研究生', role_en: 'Ph.D. Student', status: 'active' },
+  Master: { role_zh: '硕士研究生', role_en: 'M.S. Student', status: 'active' },
+  Undergrad: { role_zh: '本科生', role_en: 'Undergraduate Student', status: 'active' },
+  Alumni: { role_zh: '校友 / 已毕业成员', role_en: 'Alumni', status: 'alumni' },
+};
+
+function toAsciiSlug(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+function splitList(raw: string, maxItems = 6): string[] {
+  return raw
+    .split(/[,，、;；]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
+function safeHttpUrl(raw: string): string {
+  const s = raw.trim();
+  if (!s) return '';
+  return /^https?:\/\//i.test(s) ? s.slice(0, 300) : '';
+}
+
+async function handleMemberApply(request: Request, env: Env, origin: string | null): Promise<Response> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ ok: false, error: '请求格式错误，请使用 JSON 提交。' }, 400, origin, env);
+  }
+
+  const passcode = String(payload.passcode || '').trim();
+  if (!passcode || !(await timingSafeEquals(passcode, env.SUBMIT_PASSCODE))) {
+    return jsonResponse({ ok: false, error: '课题组口令不正确，请向管理员确认。' }, 401, origin, env);
+  }
+
+  const name = String(payload.name || '').trim().slice(0, 40);
+  const nameEn = String(payload.name_en || '').trim().slice(0, 60);
+  const roleKey = String(payload.role || '').trim();
+  const roleInfo = ROLE_META[roleKey];
+  const yearRaw = String(payload.year || '').trim();
+  const year = /^\d{4}$/.test(yearRaw) ? yearRaw : '';
+  const focus = splitList(String(payload.focus || ''));
+  const focusEn = splitList(String(payload.focus_en || ''));
+  const email = String(payload.email || '').trim().slice(0, 120);
+  const homepage = safeHttpUrl(String(payload.homepage || ''));
+  const github = String(payload.github || '').trim().slice(0, 100);
+  const bio = String(payload.bio || '').trim().slice(0, 400);
+  const bioEn = String(payload.bio_en || '').trim().slice(0, 500);
+
+  if (!name) {
+    return jsonResponse({ ok: false, error: '请填写姓名。' }, 400, origin, env);
+  }
+  if (!roleInfo) {
+    return jsonResponse({ ok: false, error: '请选择有效的成员身份。' }, 400, origin, env);
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return jsonResponse({ ok: false, error: '邮箱格式不正确。' }, 400, origin, env);
+  }
+  if (String(payload.homepage || '').trim() && !homepage) {
+    return jsonResponse({ ok: false, error: '个人主页请填写以 http:// 或 https:// 开头的完整链接。' }, 400, origin, env);
+  }
+
+  const baseBranch = env.GITHUB_BRANCH || 'main';
+  const shortId = randomShortId();
+  let memberId = toAsciiSlug(nameEn) || `m-${shortId}`;
+
+  try {
+    // Avoid overwriting an existing member file with the same slug
+    const checkRes = await ghFetch(
+      env,
+      `/contents/${encodeURIComponent(`data/members/${memberId}.json`).replace(/%2F/g, '/')}?ref=${encodeURIComponent(baseBranch)}`,
+    );
+    if (checkRes.status === 200) {
+      memberId = `${memberId}-${shortId.slice(0, 4)}`;
+    }
+
+    const memberObj = {
+      id: memberId,
+      name,
+      name_en: nameEn || name,
+      role: roleKey,
+      role_zh: roleInfo.role_zh,
+      role_en: roleInfo.role_en,
+      status: roleInfo.status,
+      year,
+      focus,
+      focus_en: focusEn.length ? focusEn : focus,
+      email,
+      homepage,
+      github,
+      bio,
+      bio_en: bioEn || bio,
+    };
+
+    const filePath = `data/members/${memberId}.json`;
+    const refData = await ghJson<{ object: { sha: string } }>(
+      env,
+      `/git/ref/heads/${encodeURIComponent(baseBranch)}`,
+    );
+    const parentSha = refData.object.sha;
+    const parentCommit = await ghJson<{ tree: { sha: string } }>(
+      env,
+      `/git/commits/${parentSha}`,
+    );
+
+    const blob = await ghJson<{ sha: string }>(env, '/git/blobs', {
+      method: 'POST',
+      body: JSON.stringify({
+        content: JSON.stringify(memberObj, null, 2) + '\n',
+        encoding: 'utf-8',
+      }),
+    });
+
+    const newTree = await ghJson<{ sha: string }>(env, '/git/trees', {
+      method: 'POST',
+      body: JSON.stringify({
+        base_tree: parentCommit.tree.sha,
+        tree: [{ path: filePath, mode: '100644', type: 'blob', sha: blob.sha }],
+      }),
+    });
+
+    const newCommit = await ghJson<{ sha: string }>(env, '/git/commits', {
+      method: 'POST',
+      body: JSON.stringify({
+        message: `member: apply ${name} (${memberId})`,
+        tree: newTree.sha,
+        parents: [parentSha],
+      }),
+    });
+
+    const autoMerge = String(env.AUTO_MERGE || 'false').toLowerCase() === 'true';
+    if (autoMerge) {
+      await ghJson(env, `/git/refs/heads/${encodeURIComponent(baseBranch)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ sha: newCommit.sha }),
+      });
+      return jsonResponse(
+        {
+          ok: true,
+          mode: 'direct',
+          memberId,
+          message: '入组档案已添加！约 1–2 分钟后即可在「课题组成员」页面看到。',
+        },
+        200,
+        origin,
+        env,
+      );
+    }
+
+    const targetBranch = `member/${memberId}-${shortId.slice(0, 4)}`;
+    await ghJson(env, '/git/refs', {
+      method: 'POST',
+      body: JSON.stringify({
+        ref: `refs/heads/${targetBranch}`,
+        sha: newCommit.sha,
+      }),
+    });
+
+    const pr = await ghJson<{ number: number }>(env, '/pulls', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: `新成员申请：${roleInfo.role_zh} ${name}`,
+        head: targetBranch,
+        base: baseBranch,
+        body: [
+          '本 PR 由课题组网页端 `/members/join` 自助申请自动创建（独立 JSON 文件，零并发冲突）。',
+          '',
+          `- **姓名**：${name}${nameEn ? ` (${nameEn})` : ''}`,
+          `- **身份**：${roleInfo.role_zh}`,
+          year ? `- **加入年份**：${year}` : '',
+          focus.length ? `- **研究方向**：${focus.join('、')}` : '',
+          email ? `- **邮箱**：${email}` : '',
+          homepage ? `- **主页**：${homepage}` : '',
+          bio ? `- **简介**：${bio}` : '',
+          `- **档案文件**：\`${filePath}\``,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      }),
+    });
+
+    return jsonResponse(
+      {
+        ok: true,
+        mode: 'pr',
+        prNumber: pr.number,
+        memberId,
+        message: `申请已提交！编号 #${pr.number}，管理员审核合并后约 1–2 分钟即可在「课题组成员」页面看到。`,
+      },
+      200,
+      origin,
+      env,
+    );
+  } catch (err: any) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: '服务器提交申请失败，请稍后重试或联系管理员。',
+        detail: err?.message ? String(err.message).slice(0, 200) : undefined,
+      },
+      502,
+      origin,
+      env,
+    );
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get('Origin');
@@ -157,6 +373,11 @@ export default {
         origin,
         env,
       );
+    }
+
+    const pathname = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+    if (pathname === '/member-apply') {
+      return handleMemberApply(request, env, origin);
     }
 
     let form: FormData;

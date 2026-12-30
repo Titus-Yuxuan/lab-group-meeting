@@ -32,7 +32,7 @@ npm run validate:all  # 本地校验全部汇报目录与 JSON
 
 1. 修改 [site.config.mjs](site.config.mjs)：课题组名称、所属单位、研究方向、`repoUrl`、`base` 路径、`privateMode` 等。
 2. 修改 `data/` 下的四个 JSON 文件：
-   - `data/members.json`：课题组成员名单
+   - `data/members/*.json`：课题组成员档案（每人一个独立 JSON 文件，支持网页端 `/members/join` 自助申请零冲突合并）
    - `data/schedule.json`：组会日程与排班表
    - `data/publications.json`：科研成果 / 论文列表
    - `data/resources.json`：常用资源链接

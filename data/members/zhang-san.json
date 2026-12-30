@@ -1,0 +1,17 @@
+{
+  "id": "zhang-san",
+  "name": "张三",
+  "name_en": "San Zhang",
+  "role": "PhD",
+  "role_zh": "博士研究生",
+  "role_en": "Ph.D. Student",
+  "status": "active",
+  "year": "2023",
+  "focus": ["视觉语言模型", "文献精读"],
+  "focus_en": ["Vision-Language Models", "Paper Reading"],
+  "email": "zhangsan@example.edu",
+  "homepage": "",
+  "github": "",
+  "bio": "关注高效视觉-语言对齐与长上下文推理。",
+  "bio_en": "Works on efficient vision-language alignment and long-context reasoning."
+}

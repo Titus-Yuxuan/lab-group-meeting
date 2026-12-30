@@ -96,7 +96,19 @@ function validate() {
 
     if (rel.startsWith('data/') && rel.endsWith('.json')) {
       try {
-        JSON.parse(fs.readFileSync(abs, 'utf-8'));
+        const parsed = JSON.parse(fs.readFileSync(abs, 'utf-8'));
+        if (rel.startsWith('data/members/')) {
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            errors.push(`成员文件必须是 JSON 对象：\`${rel}\``);
+          } else {
+            if (!parsed.id || !parsed.name || !parsed.role) {
+              errors.push(`成员文件缺少必填字段（id / name / role）：\`${rel}\``);
+            }
+            if (parsed.focus !== undefined && !Array.isArray(parsed.focus)) {
+              errors.push(`成员文件中的 \`focus\` 必须是字符串数组：\`${rel}\``);
+            }
+          }
+        }
       } catch (err) {
         errors.push(`数据文件 JSON 格式错误：\`${rel}\` — ${err.message}`);
       }

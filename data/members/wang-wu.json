@@ -1,0 +1,17 @@
+{
+  "id": "wang-wu",
+  "name": "王五",
+  "name_en": "Wu Wang",
+  "role": "Master",
+  "role_zh": "硕士研究生",
+  "role_en": "M.S. Student",
+  "status": "active",
+  "year": "2025",
+  "focus": ["交互可视化", "系统工程"],
+  "focus_en": ["Visualization", "Systems"],
+  "email": "wangwu@example.edu",
+  "homepage": "",
+  "github": "",
+  "bio": "负责实验平台可视化工具链与交互式 Demo 原型。",
+  "bio_en": "Builds visualization toolchains and interactive demo prototypes."
+}
