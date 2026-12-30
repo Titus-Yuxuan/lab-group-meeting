@@ -794,17 +794,67 @@ async function reconcileMemberCards(
   }
 }
 
+async function handlePublicMembers(env: Env, origin: string | null): Promise<Response> {
+  const roleRank: Record<string, number> = {
+    PI: 1,
+    Postdoc: 2,
+    PhD: 3,
+    Master: 4,
+    Undergrad: 5,
+    Member: 6,
+    Alumni: 7,
+  };
+  const { results } = await env.DB.prepare(
+    `SELECT id, member_id, name, name_en, role, year, focus, homepage, bio
+     FROM users
+     WHERE status = 'approved' AND is_lab_member != 0`,
+  ).all<Pick<UserRow, 'id' | 'member_id' | 'name' | 'name_en' | 'role' | 'year' | 'focus' | 'homepage' | 'bio'>>();
+
+  // Strictly expose ONLY public profile fields (never student_id, email, password_hash).
+  const members = results.map((u) => {
+    const roleInfo = ROLE_META[u.role] || ROLE_META.Master;
+    const focus = splitList(u.focus);
+    return {
+      id: (u.member_id || u.id).trim(),
+      name: u.name,
+      name_en: u.name_en || u.name,
+      role: u.role,
+      role_zh: roleInfo.role_zh,
+      role_en: roleInfo.role_en,
+      status: roleInfo.status,
+      year: u.year || '',
+      focus,
+      focus_en: focus,
+      homepage: u.homepage || '',
+      bio: u.bio || '',
+      bio_en: u.bio || '',
+    };
+  });
+
+  members.sort((a, b) => {
+    const sa = a.status === 'alumni' ? 1 : 0;
+    const sb = b.status === 'alumni' ? 1 : 0;
+    if (sa !== sb) return sa - sb;
+    const ra = roleRank[a.role] ?? 6;
+    const rb = roleRank[b.role] ?? 6;
+    if (ra !== rb) return ra - rb;
+    if (a.year && b.year && a.year !== b.year) return a.year.localeCompare(b.year);
+    return a.name.localeCompare(b.name, 'zh');
+  });
+
+  return jsonResponse({ ok: true, members }, 200, origin, env);
+}
+
 async function handleAdminListUsers(request: Request, env: Env, origin: string | null): Promise<Response> {
   if (!(await isAdminAuthorized(request, env))) {
     return jsonResponse({ ok: false, error: '无管理员权限。' }, 401, origin, env);
   }
-  const sync = await reconcileMemberCards(env);
   const { results } = await env.DB.prepare(
     `SELECT * FROM users ORDER BY
       CASE status WHEN 'pending' THEN 1 WHEN 'approved' THEN 2 WHEN 'rejected' THEN 3 ELSE 4 END,
       created_at DESC`,
   ).all<UserRow>();
-  return jsonResponse({ ok: true, users: results.map(toPublicUser), sync }, 200, origin, env);
+  return jsonResponse({ ok: true, users: results.map(toPublicUser) }, 200, origin, env);
 }
 
 async function handleAdminApprove(
@@ -821,33 +871,10 @@ async function handleAdminApprove(
     .first<UserRow>();
   if (!user) return jsonResponse({ ok: false, error: '未找到该用户。' }, 404, origin, env);
 
-  let memberId = user.member_id || '';
-  let prNumber: number | undefined;
-  let memberPrError = '';
-  const shouldCreateCard = user.is_lab_member !== 0;
-
-  // Admin approval is already reviewed, so write the public member card directly to main
-  // ONLY when the applicant selected "Yes" for lab member.
-  if (shouldCreateCard && !memberId && env.GITHUB_TOKEN) {
-    try {
-      const created = await createMemberJsonPR(env, {
-        name: user.name,
-        name_en: user.name_en,
-        role: user.role,
-        year: user.year,
-        focus: splitList(user.focus),
-        email: '',
-        homepage: user.homepage,
-        bio: user.bio,
-        sourceLabel: '管理员审核通过的注册申请',
-        forceDirect: true,
-      });
-      memberId = created.memberId;
-      prNumber = created.prNumber;
-    } catch (err: any) {
-      memberPrError = String(err?.message || '').slice(0, 150);
-    }
-  }
+  const shouldShowCard = user.is_lab_member !== 0;
+  const memberId = shouldShowCard
+    ? (user.member_id || toAsciiSlug(user.name_en) || `m-${randomShortId()}`)
+    : '';
 
   const nowIso = new Date().toISOString();
   await env.DB.prepare(
@@ -860,13 +887,9 @@ async function handleAdminApprove(
     {
       ok: true,
       memberId,
-      prNumber,
-      memberPrError: memberPrError || undefined,
-      message: !shouldCreateCard
-        ? '已通过审核（非课题组成员，未新增成员卡片）。'
-        : memberPrError
-          ? `已通过审核，但成员卡片写入失败：${memberPrError}`
-          : '已通过审核，成员卡片已直接写入仓库，约 1 分钟后自动出现在「课题组成员」页面！',
+      message: shouldShowCard
+        ? '已通过审核，该成员卡片已实时显示在「课题组成员」页面！'
+        : '已通过审核（非课题组成员，不展示成员卡片）。',
     },
     200,
     origin,
@@ -887,13 +910,12 @@ async function handleAdminReject(
   const note = String(body.note || '').trim().slice(0, 200);
   const nowIso = new Date().toISOString();
   await env.DB.prepare(
-    `UPDATE users SET status = 'rejected', reviewed_at = ?1, review_note = ?2 WHERE id = ?3`,
+    `UPDATE users SET status = 'rejected', member_id = '', reviewed_at = ?1, review_note = ?2 WHERE id = ?3`,
   )
     .bind(nowIso, note, userId)
     .run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(userId).run();
-  const sync = await reconcileMemberCards(env);
-  return jsonResponse({ ok: true, sync, message: '已驳回该申请并同步成员列表。' }, 200, origin, env);
+  return jsonResponse({ ok: true, message: '已驳回该申请，成员页已实时同步。' }, 200, origin, env);
 }
 
 async function handleAdminUpdateEmail(
@@ -981,28 +1003,10 @@ async function handleAdminCreateUser(
   const id = `u-${randomShortId()}${randomShortId()}`;
   const passwordHash = await hashPassword(password);
   const nowIso = new Date().toISOString();
-  let memberId = '';
-  let memberPrError = '';
-
-  if (status === 'approved' && isLabMember === 1 && env.GITHUB_TOKEN) {
-    try {
-      const created = await createMemberJsonPR(env, {
-        name,
-        name_en: nameEn,
-        role,
-        year,
-        focus: splitList(focus),
-        email: '',
-        homepage,
-        bio,
-        sourceLabel: '管理员后台直接新增',
-        forceDirect: true,
-      });
-      memberId = created.memberId;
-    } catch (err: any) {
-      memberPrError = String(err?.message || '').slice(0, 150);
-    }
-  }
+  const memberId =
+    status === 'approved' && isLabMember === 1
+      ? toAsciiSlug(nameEn) || `m-${randomShortId()}`
+      : '';
 
   await env.DB.prepare(
     `INSERT INTO users (
@@ -1035,13 +1039,10 @@ async function handleAdminCreateUser(
     {
       ok: true,
       user: created ? toPublicUser(created) : undefined,
-      memberPrError: memberPrError || undefined,
       message:
-        status === 'approved' && isLabMember === 1 && !memberPrError
-          ? '已新增用户，并同步写入「课题组成员」卡片（约 1 分钟上线）。'
-          : memberPrError
-            ? `已新增用户，但成员卡片写入失败：${memberPrError}`
-            : '已新增用户。',
+        status === 'approved' && isLabMember === 1
+          ? '已新增用户，成员卡片已实时显示在「课题组成员」页面。'
+          : '已新增用户。',
     },
     201,
     origin,
@@ -1119,38 +1120,10 @@ async function handleAdminUpdateUser(
     return jsonResponse({ ok: false, field: 'email', error: '该邮箱已注册' }, 409, origin, env);
   }
 
-  let memberId = existing.member_id || '';
-  let memberPrError = '';
-  if (status === 'approved' && isLabMember === 1 && env.GITHUB_TOKEN) {
-    let existsOnMain = false;
-    if (memberId) {
-      const baseBranch = env.GITHUB_BRANCH || 'main';
-      const checkRes = await ghFetch(
-        env,
-        `/contents/${encodeURIComponent(`data/members/${memberId}.json`).replace(/%2F/g, '/')}?ref=${encodeURIComponent(baseBranch)}`,
-      );
-      existsOnMain = checkRes.status === 200;
-    }
-    if (!existsOnMain) {
-      try {
-        const created = await createMemberJsonPR(env, {
-          name,
-          name_en: nameEn,
-          role,
-          year,
-          focus: splitList(focus),
-          email: '',
-          homepage,
-          bio,
-          sourceLabel: '管理员编辑用户资料',
-          forceDirect: true,
-        });
-        memberId = created.memberId;
-      } catch (err: any) {
-        memberPrError = String(err?.message || '').slice(0, 150);
-      }
-    }
-  }
+  const memberId =
+    status === 'approved' && isLabMember === 1
+      ? existing.member_id || toAsciiSlug(nameEn) || `m-${randomShortId()}`
+      : '';
 
   const passwordHash = newPassword ? await hashPassword(newPassword) : existing.password_hash;
   const reviewedAt =
@@ -1186,20 +1159,12 @@ async function handleAdminUpdateUser(
     await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(userId).run();
   }
 
-  const sync = await reconcileMemberCards(env);
   const updated = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(userId).first<UserRow>();
   return jsonResponse(
     {
       ok: true,
       user: updated ? toPublicUser(updated) : undefined,
-      sync,
-      memberPrError: memberPrError || sync.error || undefined,
-      message:
-        memberPrError || sync.error
-          ? `用户信息已保存，但成员卡片同步失败：${memberPrError || sync.error}`
-          : sync.removed.length
-            ? `用户信息已更新，并同步清理 ${sync.removed.length} 张失效成员卡片。`
-            : '用户信息已更新并同步成员列表。',
+      message: '用户信息已更新，成员页已实时同步。',
     },
     200,
     origin,
@@ -1218,14 +1183,10 @@ async function handleAdminDeleteUser(
   }
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(userId).run();
   await env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(userId).run();
-  const sync = await reconcileMemberCards(env);
   return jsonResponse(
     {
       ok: true,
-      sync,
-      message: sync.removed.length
-        ? `已删除该账号，并同步移除对应成员卡片（${sync.removed.join(', ')}）。`
-        : '已删除该账号。',
+      message: '已删除该账号，成员页已实时移除对应卡片。',
     },
     200,
     origin,
@@ -1572,6 +1533,9 @@ export default {
 
     if (method === 'GET' && pathname === '/') {
       return jsonResponse({ ok: true, service: 'lab-submit', version: '2.0' }, 200, origin, env);
+    }
+    if (method === 'GET' && pathname === '/public/members') {
+      return handlePublicMembers(env, origin);
     }
 
     // Auth routes

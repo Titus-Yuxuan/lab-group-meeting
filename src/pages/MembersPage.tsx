@@ -2,15 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
 import { IconScholars } from '@/components/AcademicIcons';
-import { members } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
+import { useLiveMembers } from '@/lib/members';
 
 const SEAL_TONES = ['#1E3246', '#2E5E88', '#2E7D32', '#A67C52'];
 
 export function MembersPage() {
   const { isEn, prefix } = useApp();
   const { canViewFull } = useAuth();
+  const { members, loading, error } = useLiveMembers();
   const [role, setRole] = useState('ALL');
 
   const roleTabs: GlassTabOption<string>[] = [
@@ -28,7 +29,7 @@ export function MembersPage() {
         if (role === 'Alumni') return m.status === 'alumni';
         return m.role === role && m.status !== 'alumni';
       }),
-    [role],
+    [members, role],
   );
 
   return (
@@ -71,7 +72,15 @@ export function MembersPage() {
         />
       </div>
 
-      {filtered.length > 0 ? (
+      {loading ? (
+        <div className="paper-card p-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
+          {isEn ? 'Loading members...' : '正在加载成员列表...'}
+        </div>
+      ) : error ? (
+        <div className="paper-card p-12 text-center text-sm" style={{ color: 'var(--color-limit)' }}>
+          {error}
+        </div>
+      ) : filtered.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filtered.map((m, idx) => (
             <Link key={m.id} to={`${prefix}/members/${m.id}`} className="block no-underline">

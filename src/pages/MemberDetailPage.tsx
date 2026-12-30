@@ -2,13 +2,22 @@ import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { GlassButton } from '@/components/liquid-glass';
 import { IconArrowLeft, IconArrowRight, IconExternal, IconMail } from '@/components/AcademicIcons';
-import { members } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
+import { useLiveMembers } from '@/lib/members';
 
 export function MemberDetailPage() {
   const { id } = useParams();
   const { isEn, prefix } = useApp();
+  const { members, loading } = useLiveMembers();
   const member = members.find((m) => m.id === id);
+
+  if (loading) {
+    return (
+      <div className="paper-sheet mx-auto max-w-xl p-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
+        {isEn ? 'Loading member profile...' : '正在加载成员档案...'}
+      </div>
+    );
+  }
 
   if (!member) {
     return (

@@ -4,6 +4,7 @@ import { GlassStyles, GlassSurfaceProvider } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { AppProvider } from '@/lib/app-context';
 import { AuthProvider } from '@/lib/auth';
+import { LiveMembersProvider } from '@/lib/members';
 import { getBase, isOfflinePreview } from '@/lib/data';
 import { AppShell } from '@/components/AppShell';
 import { AccessGate } from '@/components/AccessGate';
@@ -82,8 +83,10 @@ export default function App() {
   const inner = (
     <AppProvider>
       <AuthProvider>
-        <AppRoutes />
-        <GlassToaster gather={false} side="top" align="end" />
+        <LiveMembersProvider>
+          <AppRoutes />
+          <GlassToaster gather={false} side="top" align="end" />
+        </LiveMembersProvider>
       </AuthProvider>
     </AppProvider>
   );

@@ -5,6 +5,7 @@ import { toast } from '@/components/liquid-glass/glass-toast';
 import { IconCheck, IconSearch, IconShield, IconX } from '@/components/AcademicIcons';
 import { useApp } from '@/lib/app-context';
 import { useAuth, type AuthUser } from '@/lib/auth';
+import { useLiveMembers } from '@/lib/members';
 
 const ADMIN_PASS_KEY = 'lab-admin-passcode-session';
 
@@ -64,6 +65,7 @@ const emptyForm = (): UserFormState => ({
 export function AdminPage() {
   const { isEn } = useApp();
   const { apiBase, authHeaders, isAdmin } = useAuth();
+  const { refreshMembers } = useLiveMembers();
 
   const [adminPass, setAdminPass] = useState<string>(() => {
     try {
@@ -275,7 +277,7 @@ export function AdminPage() {
         description: data.message,
       });
       closeModal();
-      await loadUsers();
+      await Promise.all([loadUsers(), refreshMembers()]);
     } catch {
       setFormError('网络请求失败，请重试。');
     } finally {
@@ -295,7 +297,7 @@ export function AdminPage() {
       return;
     }
     toast.success(`已通过 ${u.name}`, { description: data.message });
-    await loadUsers();
+    await Promise.all([loadUsers(), refreshMembers()]);
   };
 
   const reject = async (u: AuthUser) => {
@@ -310,7 +312,7 @@ export function AdminPage() {
       return;
     }
     toast.success(`已驳回 ${u.name}`);
-    await loadUsers();
+    await Promise.all([loadUsers(), refreshMembers()]);
   };
 
   const deleteUser = async (u: AuthUser) => {
@@ -324,7 +326,7 @@ export function AdminPage() {
     if (res.ok) {
       toast.success(`已删除 ${u.name}`, { description: data.message });
       if (detailUser?.id === u.id) setDetailUser(null);
-      await loadUsers();
+      await Promise.all([loadUsers(), refreshMembers()]);
     }
   };
 
@@ -376,8 +378,8 @@ export function AdminPage() {
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
           {isEn
-            ? 'Full CRUD for all users stored privately in D1: approve/reject registrations, add members directly, edit student ID/email/role/status, reset passwords, or remove accounts.'
-            : '对私有 D1 数据库中的全部用户进行增、删、改、查与审核。通过后若勾选「是（课题组成员）」，将自动写入不含学号/邮箱的公开成员卡片；更改绑定邮箱或重置密码仅限此处操作。'}
+            ? 'D1 is the single source of truth for members. Any approval, edit, or deletion takes effect on the Members page immediately with zero GitHub rebuild delay.'
+            : '成员列表已改为直接实时读取本页面的 D1 数据库。审核通过、编辑或删除后，刷新「课题组成员」页面即可 0 秒生效（学号、邮箱与密码始终仅保存在私有数据库）。'}
         </p>
       </header>
 

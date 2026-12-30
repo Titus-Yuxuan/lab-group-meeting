@@ -11,9 +11,10 @@ import {
   IconUpload,
   IconX,
 } from '@/components/AcademicIcons';
-import { config, members } from '@/lib/data';
+import { config } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
+import { useLiveMembers } from '@/lib/members';
 
 function todayStr(): string {
   const d = new Date();
@@ -45,6 +46,7 @@ interface SubmitResult {
 export function SubmitPage() {
   const { isEn, prefix } = useApp();
   const { user, isMember, authHeaders } = useAuth();
+  const { members } = useLiveMembers();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const endpoint = config.submission?.endpoint?.trim() || '';

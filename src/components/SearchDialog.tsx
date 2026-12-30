@@ -7,9 +7,10 @@ import {
 } from '@/components/liquid-glass/glass-dialog';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { IconArchive, IconCalendar, IconJournal, IconScholars, IconSearch } from '@/components/AcademicIcons';
-import { members, publications, reportSummaries, schedule } from '@/lib/data';
+import { publications, reportSummaries, schedule } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
+import { useLiveMembers } from '@/lib/members';
 
 interface SearchEntry {
   id: string;
@@ -23,6 +24,7 @@ interface SearchEntry {
 export function SearchDialog() {
   const { isEn, prefix, searchOpen, setSearchOpen } = useApp();
   const { canViewFull } = useAuth();
+  const { members } = useLiveMembers();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
 
@@ -73,7 +75,7 @@ export function SearchDialog() {
       }
     }
     return list;
-  }, [isEn, prefix, canViewFull]);
+  }, [isEn, prefix, canViewFull, members]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

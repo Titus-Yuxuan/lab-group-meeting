@@ -395,7 +395,8 @@ function main() {
   // Sort newest first
   reports.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
 
-  // Enrich members list (keep registered order, append unregistered speakers who submitted reports)
+  // Members are now served live from D1 via GET /public/members.
+  // Keep this index strictly for registered static snapshots (never synthesize unregistered speakers).
   const members = rawMembers.map((m) => {
     const entry = memberReportMap.get(m.id);
     const list = entry ? entry.reports.sort((a, b) => b.date.localeCompare(a.date)) : [];
@@ -407,33 +408,6 @@ function main() {
       reports: list,
     };
   });
-
-  for (const [id, entry] of memberReportMap.entries()) {
-    if (!entry.registered) {
-      const list = entry.reports.sort((a, b) => b.date.localeCompare(a.date));
-      members.push({
-        id,
-        name: entry.name,
-        name_en: entry.name_en,
-        role: 'Member',
-        role_zh: '成员（未登记）',
-        role_en: 'Member',
-        status: 'active',
-        year: '',
-        focus: [],
-        focus_en: [],
-        email: '',
-        homepage: '',
-        github: '',
-        bio: '',
-        bio_en: '',
-        registered: false,
-        reportCount: list.length,
-        latestDate: list[0]?.date || null,
-        reports: list,
-      });
-    }
-  }
 
   // Facets for filter bar
   const years = [...new Set(reports.map((r) => r.year))].sort((a, b) => b.localeCompare(a));
