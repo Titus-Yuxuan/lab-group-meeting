@@ -952,23 +952,34 @@ async function handleAdminUpdateUser(
 
   let memberId = existing.member_id || '';
   let memberPrError = '';
-  if (status === 'approved' && isLabMember === 1 && !memberId && env.GITHUB_TOKEN) {
-    try {
-      const created = await createMemberJsonPR(env, {
-        name,
-        name_en: nameEn,
-        role,
-        year,
-        focus: splitList(focus),
-        email: '',
-        homepage,
-        bio,
-        sourceLabel: '管理员编辑用户资料',
-        forceDirect: true,
-      });
-      memberId = created.memberId;
-    } catch (err: any) {
-      memberPrError = String(err?.message || '').slice(0, 150);
+  if (status === 'approved' && isLabMember === 1 && env.GITHUB_TOKEN) {
+    let existsOnMain = false;
+    if (memberId) {
+      const baseBranch = env.GITHUB_BRANCH || 'main';
+      const checkRes = await ghFetch(
+        env,
+        `/contents/${encodeURIComponent(`data/members/${memberId}.json`).replace(/%2F/g, '/')}?ref=${encodeURIComponent(baseBranch)}`,
+      );
+      existsOnMain = checkRes.status === 200;
+    }
+    if (!existsOnMain) {
+      try {
+        const created = await createMemberJsonPR(env, {
+          name,
+          name_en: nameEn,
+          role,
+          year,
+          focus: splitList(focus),
+          email: '',
+          homepage,
+          bio,
+          sourceLabel: '管理员编辑用户资料',
+          forceDirect: true,
+        });
+        memberId = created.memberId;
+      } catch (err: any) {
+        memberPrError = String(err?.message || '').slice(0, 150);
+      }
     }
   }
 

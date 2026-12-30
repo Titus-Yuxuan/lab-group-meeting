@@ -561,13 +561,13 @@ export function AdminPage() {
       {/* Create / Edit Modal */}
       {modalMode && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#181613]/35 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#181613]/35 px-4 pt-20 pb-8 backdrop-blur-sm"
           onClick={closeModal}
         >
           <form
             onSubmit={onSaveForm}
             onClick={(e) => e.stopPropagation()}
-            className="paper-sheet max-h-[90vh] w-full max-w-2xl space-y-5 overflow-y-auto p-6 sm:p-8"
+            className="paper-sheet max-h-[calc(100vh-7rem)] w-full max-w-2xl space-y-5 overflow-y-auto p-6 sm:p-8"
           >
             <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-light)' }}>
               <h2 className="font-editorial text-xl font-bold" style={{ color: 'var(--color-main-title)' }}>
