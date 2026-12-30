@@ -64,6 +64,7 @@ interface ScheduleRow {
   title_en: string;
   speakers: string;
   speakers_en: string;
+  speaker_ids: string;
   type: string;
   status: string;
   report_slug: string;
@@ -861,6 +862,7 @@ async function handleAdminDeleteUser(request: Request, env: Env, origin: string 
 function toPublicSchedule(r: ScheduleRow) {
   const sp = splitList(r.speakers, 10);
   const spEn = splitList(r.speakers_en, 10);
+  const spIds = splitList(r.speaker_ids || '', 20);
   return {
     id: r.id,
     date: r.date,
@@ -871,6 +873,7 @@ function toPublicSchedule(r: ScheduleRow) {
     title_en: r.title_en || r.title,
     speakers: sp,
     speakers_en: spEn.length ? spEn : sp,
+    speakerIds: spIds,
     type: r.type || 'progress',
     status: r.status || 'upcoming',
     reportSlug: r.report_slug || '',
@@ -908,6 +911,9 @@ async function handleCreateSchedule(request: Request, env: Env, origin: string |
   const speakersEn = Array.isArray(body.speakers_en)
     ? body.speakers_en.map((s) => String(s).trim()).filter(Boolean).join('，')
     : splitList(String(body.speakers_en || ''), 10).join('，');
+  const speakerIds = Array.isArray(body.speakerIds ?? body.speaker_ids)
+    ? ((body.speakerIds ?? body.speaker_ids) as unknown[]).map((s) => String(s).trim()).filter(Boolean).slice(0, 20).join('，')
+    : splitList(String(body.speakerIds ?? body.speaker_ids ?? ''), 20).join('，');
   const type = ['paper', 'progress', 'demo', 'guest'].includes(String(body.type || '')) ? String(body.type) : 'progress';
   const status = String(body.status || '') === 'completed' ? 'completed' : 'upcoming';
   const reportSlug = String(body.reportSlug || body.report_slug || '').trim().slice(0, 80);
@@ -916,10 +922,10 @@ async function handleCreateSchedule(request: Request, env: Env, origin: string |
   const nowIso = new Date().toISOString();
 
   await env.DB.prepare(
-    `INSERT INTO schedules (id, date, time, location, location_en, title, title_en, speakers, speakers_en, type, status, report_slug, notes, notes_en, created_by, created_by_user_id, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`,
+    `INSERT INTO schedules (id, date, time, location, location_en, title, title_en, speakers, speakers_en, speaker_ids, type, status, report_slug, notes, notes_en, created_by, created_by_user_id, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)`,
   )
-    .bind(id, date, time, location, locationEn, title, titleEn, speakers, speakersEn, type, status, reportSlug, notes, notesEn, gate.user.name, gate.user.id, nowIso)
+    .bind(id, date, time, location, locationEn, title, titleEn, speakers, speakersEn, speakerIds, type, status, reportSlug, notes, notesEn, gate.user.name, gate.user.id, nowIso)
     .run();
 
   const row = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(id).first<ScheduleRow>();
@@ -950,6 +956,11 @@ async function handleUpdateSchedule(request: Request, env: Env, origin: string |
   const speakersEn = body.speakers_en !== undefined
     ? Array.isArray(body.speakers_en) ? body.speakers_en.map((s) => String(s).trim()).filter(Boolean).join('，') : splitList(String(body.speakers_en), 10).join('，')
     : existing.speakers_en;
+  const speakerIds = (body.speakerIds !== undefined || body.speaker_ids !== undefined)
+    ? Array.isArray(body.speakerIds ?? body.speaker_ids)
+      ? ((body.speakerIds ?? body.speaker_ids) as unknown[]).map((s) => String(s).trim()).filter(Boolean).slice(0, 20).join('，')
+      : splitList(String(body.speakerIds ?? body.speaker_ids ?? ''), 20).join('，')
+    : (existing.speaker_ids || '');
   const type = body.type !== undefined && ['paper', 'progress', 'demo', 'guest'].includes(String(body.type)) ? String(body.type) : existing.type;
   const status = body.status !== undefined && ['upcoming', 'completed'].includes(String(body.status)) ? String(body.status) : existing.status;
   const reportSlug = body.reportSlug !== undefined || body.report_slug !== undefined ? String(body.reportSlug ?? body.report_slug ?? '').trim().slice(0, 80) : existing.report_slug;
@@ -957,9 +968,9 @@ async function handleUpdateSchedule(request: Request, env: Env, origin: string |
   const notesEn = body.notes_en !== undefined ? String(body.notes_en).trim().slice(0, 500) : existing.notes_en;
 
   await env.DB.prepare(
-    `UPDATE schedules SET date=?1, time=?2, location=?3, location_en=?4, title=?5, title_en=?6, speakers=?7, speakers_en=?8, type=?9, status=?10, report_slug=?11, notes=?12, notes_en=?13 WHERE id=?14`,
+    `UPDATE schedules SET date=?1, time=?2, location=?3, location_en=?4, title=?5, title_en=?6, speakers=?7, speakers_en=?8, speaker_ids=?9, type=?10, status=?11, report_slug=?12, notes=?13, notes_en=?14 WHERE id=?15`,
   )
-    .bind(date, time, location, locationEn, title, titleEn, speakers, speakersEn, type, status, reportSlug, notes, notesEn, id)
+    .bind(date, time, location, locationEn, title, titleEn, speakers, speakersEn, speakerIds, type, status, reportSlug, notes, notesEn, id)
     .run();
   const row = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(id).first<ScheduleRow>();
   return jsonResponse({ ok: true, schedule: row ? toPublicSchedule(row) : undefined, message: '日程已更新。' }, 200, origin, env);

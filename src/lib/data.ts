@@ -80,6 +80,7 @@ export interface ScheduleItem {
   title_en: string;
   speakers: string[];
   speakers_en: string[];
+  speakerIds?: string[];
   type: string;
   status: string;
   reportSlug: string;

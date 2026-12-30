@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
 import { IconArrowLeft, IconExternal, IconGithub } from '@/components/AcademicIcons';
 import { FilePreviewer } from '@/components/FilePreviewer';
@@ -8,14 +8,27 @@ import { useApp } from '@/lib/app-context';
 
 export function ReportDetailPage() {
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
   const { isEn, prefix } = useApp();
 
   const report = reports.find((r) => r.slug === slug);
-  const [activeKey, setActiveKey] = useState(report?.files?.[0]?.relPath || '');
+  const requestedFile = searchParams.get('file') || '';
+
+  const pickInitialFile = () => {
+    if (!report?.files?.length) return '';
+    if (requestedFile) {
+      const matched = report.files.find((f) => f.relPath === requestedFile || f.name === requestedFile);
+      if (matched) return matched.relPath;
+    }
+    return report.files[0].relPath;
+  };
+
+  const [activeKey, setActiveKey] = useState(pickInitialFile);
 
   useEffect(() => {
-    setActiveKey(report?.files?.[0]?.relPath || '');
-  }, [slug, report]);
+    setActiveKey(pickInitialFile());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, report, requestedFile]);
 
   const siblingReports = report?.scheduleId
     ? reports.filter((r) => r.scheduleId === report.scheduleId && r.slug !== report.slug)
@@ -61,7 +74,7 @@ export function ReportDetailPage() {
         <span className="acad-badge acad-badge-ochre font-mono">{report.yearMonth}</span>
         {report.scheduleTitle && (
           <Link
-            to={`${prefix}/schedule`}
+            to={report.scheduleId ? `${prefix}/schedule?highlight=${encodeURIComponent(report.scheduleId)}` : `${prefix}/schedule`}
             className="acad-badge acad-badge-plum no-underline"
           >
             {isEn ? `Meeting: ${report.scheduleTitle}` : `关联组会：${report.scheduleTitle}`}

@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { toast } from '@/components/liquid-glass/glass-toast';
@@ -9,6 +9,7 @@ import { reportSummaries, type ScheduleItem } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
 import { useLiveContent, type LiveScheduleItem } from '@/lib/content';
+import { useLiveMembers } from '@/lib/members';
 
 interface ScheduleForm {
   date: string;
@@ -16,7 +17,8 @@ interface ScheduleForm {
   location: string;
   title: string;
   title_en: string;
-  speakers: string;
+  speakerIds: string[];
+  extraSpeakers: string;
   type: 'paper' | 'progress' | 'demo' | 'guest';
   status: 'upcoming' | 'completed';
   reportSlug: string;
@@ -29,7 +31,8 @@ const emptyForm = (): ScheduleForm => ({
   location: '',
   title: '',
   title_en: '',
-  speakers: '',
+  speakerIds: [],
+  extraSpeakers: '',
   type: 'progress',
   status: 'upcoming',
   reportSlug: '',
@@ -40,6 +43,8 @@ export function SchedulePage() {
   const { isEn, prefix } = useApp();
   const { user, isLabMember, isAdmin, authHeaders } = useAuth();
   const { apiBase, schedules, loading, refreshSchedules } = useLiveContent();
+  const { members } = useLiveMembers();
+  const [searchParams] = useSearchParams();
 
   const canCreate = isLabMember || isAdmin;
   const canMutate = (item: LiveScheduleItem) =>
@@ -47,11 +52,33 @@ export function SchedulePage() {
   const writeHeaders = () => ({ 'Content-Type': 'application/json', ...authHeaders() });
 
   const [status, setStatus] = useState<'all' | 'upcoming' | 'completed'>('all');
+  const [highlightedId, setHighlightedId] = useState<string>('');
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [editing, setEditing] = useState<ScheduleItem | null>(null);
   const [form, setForm] = useState<ScheduleForm>(emptyForm());
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+
+  // Support /schedule?highlight=<id> deep-link: show all tabs, scroll to card, highlight briefly
+  useEffect(() => {
+    const targetId = searchParams.get('highlight') || '';
+    if (!targetId || loading) return;
+    const exists = schedules.some((s) => s.id === targetId);
+    if (!exists) return;
+    setStatus('all');
+    setHighlightedId(targetId);
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.getElementById(`sch-card-${targetId}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedId((prev) => (prev === targetId ? '' : prev));
+    }, 3600);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [searchParams, loading, schedules]);
 
   const tabs: GlassTabOption<'all' | 'upcoming' | 'completed'>[] = [
     { value: 'all', label: isEn ? `All (${schedules.length})` : `全部 (${schedules.length})` },
@@ -109,13 +136,48 @@ export function SchedulePage() {
 
   const openEdit = (item: ScheduleItem) => {
     setEditing(item);
+    const existingIds = Array.isArray(item.speakerIds) ? item.speakerIds.filter(Boolean) : [];
+    const matchedIds: string[] = [];
+    const matchedNames = new Set<string>();
+
+    if (existingIds.length > 0) {
+      for (const id of existingIds) {
+        matchedIds.push(id);
+        const m = members.find((x) => x.id === id);
+        if (m) {
+          matchedNames.add(m.name.trim().toLowerCase());
+          matchedNames.add((m.name_en || '').trim().toLowerCase());
+        }
+      }
+    } else {
+      // Legacy schedule without speakerIds: pre-check matching lab members by exact name
+      for (const sp of item.speakers) {
+        const key = sp.trim().toLowerCase();
+        const m = members.find(
+          (x) =>
+            x.name.trim().toLowerCase() === key ||
+            (x.name_en || '').trim().toLowerCase() === key,
+        );
+        if (m && !matchedIds.includes(m.id)) {
+          matchedIds.push(m.id);
+          matchedNames.add(m.name.trim().toLowerCase());
+          matchedNames.add((m.name_en || '').trim().toLowerCase());
+        }
+      }
+    }
+
+    const extras = item.speakers
+      .map((s) => s.trim())
+      .filter((s) => s && !matchedNames.has(s.toLowerCase()));
+
     setForm({
       date: item.date,
       time: item.time,
       location: item.location,
       title: item.title,
       title_en: item.title_en === item.title ? '' : item.title_en,
-      speakers: item.speakers.join('，'),
+      speakerIds: matchedIds,
+      extraSpeakers: extras.join('，'),
       type: (['paper', 'progress', 'demo', 'guest'].includes(item.type) ? item.type : 'progress') as ScheduleForm['type'],
       status: item.status === 'completed' ? 'completed' : 'upcoming',
       reportSlug: item.reportSlug || '',
@@ -123,6 +185,15 @@ export function SchedulePage() {
     });
     setFormError('');
     setModalMode('edit');
+  };
+
+  const toggleMemberSpeaker = (memberId: string) => {
+    setForm((s) => ({
+      ...s,
+      speakerIds: s.speakerIds.includes(memberId)
+        ? s.speakerIds.filter((id) => id !== memberId)
+        : [...s.speakerIds, memberId],
+    }));
   };
 
   const onSave = async (e: React.FormEvent) => {
@@ -136,6 +207,32 @@ export function SchedulePage() {
       setFormError('请填写组会主题。');
       return;
     }
+
+    const selectedMembers = form.speakerIds
+      .map((id) => members.find((m) => m.id === id))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m));
+    const extras = form.extraSpeakers
+      .split(/[,，、;；]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const speakers = [...selectedMembers.map((m) => m.name), ...extras];
+    const speakers_en = [...selectedMembers.map((m) => m.name_en || m.name), ...extras];
+
+    const payload = {
+      date: form.date,
+      time: form.time,
+      location: form.location,
+      title: form.title,
+      title_en: form.title_en,
+      speakers,
+      speakers_en,
+      speakerIds: form.speakerIds,
+      type: form.type,
+      status: form.status,
+      reportSlug: form.reportSlug,
+      notes: form.notes,
+    };
+
     setSaving(true);
     try {
       const url =
@@ -145,7 +242,7 @@ export function SchedulePage() {
       const res = await fetch(url, {
         method: modalMode === 'create' ? 'POST' : 'PATCH',
         headers: writeHeaders(),
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
@@ -226,8 +323,21 @@ export function SchedulePage() {
             const [y, m, d] = item.date.split('-');
             const linked = getLinkedReports(item);
             const submitHref = `${prefix}/submit?schedule=${encodeURIComponent(item.id)}`;
+            const isHighlighted = highlightedId === item.id;
             return (
-              <div key={item.id} className="paper-card space-y-3.5 px-6 py-5">
+              <div
+                key={item.id}
+                id={`sch-card-${item.id}`}
+                className="paper-card space-y-3.5 px-6 py-5 transition-all duration-300"
+                style={
+                  isHighlighted
+                    ? {
+                        borderColor: 'var(--color-accent)',
+                        boxShadow: '0 0 0 2px color-mix(in srgb, var(--color-accent) 45%, transparent), 0 12px 30px rgba(24, 22, 19, 0.12)',
+                      }
+                    : undefined
+                }
+              >
                 <div className="flex flex-wrap items-center gap-6">
                   <div
                     className="w-[82px] shrink-0 rounded-xl border py-2.5 text-center"
@@ -422,10 +532,49 @@ export function SchedulePage() {
               <GlassInput value={form.title} onValueChange={(v) => setForm((s) => ({ ...s, title: v }))} placeholder="如：多模态推理阶段汇报" className="w-full" />
             </div>
 
+            <div className="space-y-2">
+              <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>
+                主讲人（从课题组成员勾选，按成员 ID 精确绑定）
+              </label>
+              {members.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {members.map((m) => {
+                    const checked = form.speakerIds.includes(m.id);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => toggleMemberSpeaker(m.id)}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          checked
+                            ? 'border-[#1E3246] bg-[#1E3246] text-[#FCF9F2]'
+                            : 'border-[var(--border-mid)] bg-[var(--bg-paper)] text-[var(--color-text)] hover:bg-[var(--bg-row-hover)]'
+                        }`}
+                      >
+                        <span
+                          className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm border text-[10px] leading-none"
+                          style={{
+                            borderColor: checked ? '#FCF9F2' : 'var(--border-mid)',
+                          }}
+                        >
+                          {checked ? '✓' : ''}
+                        </span>
+                        <span>{isEn ? m.name_en : m.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                  暂无已加载的课题组成员
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>主讲人（逗号分隔）</label>
-                <GlassInput value={form.speakers} onValueChange={(v) => setForm((s) => ({ ...s, speakers: v }))} placeholder="如：张三，李四" className="w-full" />
+                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>其他 / 外部主讲人（选填，逗号分隔）</label>
+                <GlassInput value={form.extraSpeakers} onValueChange={(v) => setForm((s) => ({ ...s, extraSpeakers: v }))} placeholder="如校外嘉宾姓名" className="w-full" />
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>地点 / 会议方式</label>

@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS schedules (
   title_en TEXT NOT NULL DEFAULT '',
   speakers TEXT NOT NULL DEFAULT '',
   speakers_en TEXT NOT NULL DEFAULT '',
+  speaker_ids TEXT NOT NULL DEFAULT '',
   type TEXT NOT NULL DEFAULT 'progress',
   status TEXT NOT NULL DEFAULT 'upcoming',
   report_slug TEXT NOT NULL DEFAULT '',
