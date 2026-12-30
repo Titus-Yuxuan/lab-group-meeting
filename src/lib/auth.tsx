@@ -134,12 +134,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       if (!apiBase) return { ok: false, error: '在线认证服务尚未配置。' };
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 15000);
       try {
         const res = await fetch(`${apiBase}/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
+          signal: controller.signal,
         });
+        window.clearTimeout(timer);
         const data = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
           token?: string;
@@ -159,8 +163,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(data.token);
         setUser(data.user);
         return { ok: true };
-      } catch {
-        return { ok: false, error: '网络连接失败，请稍后重试。' };
+      } catch (err: any) {
+        window.clearTimeout(timer);
+        if (err?.name === 'AbortError') {
+          return { ok: false, error: '请求超时（超过 15 秒），当前网络访问认证服务较慢，请稍后重试。' };
+        }
+        return { ok: false, error: '网络连接失败，请检查网络后重试。' };
       }
     },
     [apiBase],
@@ -181,12 +189,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       bio?: string;
     }) => {
       if (!apiBase) return { ok: false, error: '在线认证服务尚未配置。' };
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 15000);
       try {
         const res = await fetch(`${apiBase}/auth/register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
+          signal: controller.signal,
         });
+        window.clearTimeout(timer);
         const data = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
           field?: string;
@@ -201,8 +213,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
         }
         return { ok: true, message: data.message };
-      } catch {
-        return { ok: false, error: '网络连接失败，请稍后重试。' };
+      } catch (err: any) {
+        window.clearTimeout(timer);
+        if (err?.name === 'AbortError') {
+          return { ok: false, error: '请求超时（超过 15 秒），当前网络访问注册服务较慢，请稍后重试。' };
+        }
+        return { ok: false, error: '网络连接失败，请检查网络后重试。' };
       }
     },
     [apiBase],

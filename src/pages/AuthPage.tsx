@@ -137,7 +137,9 @@ export function AuthPage() {
     }
 
     setRegSuccess(res.message || (isEn ? 'Application submitted. Wait for admin approval.' : '注册申请已提交！请等待管理员审核通过后再正式登录。'));
-    toast.success(isEn ? 'Application Submitted' : '注册申请已提交');
+    toast.success(isEn ? 'Application Submitted' : '注册申请已提交', {
+      description: isEn ? 'Please wait for admin approval.' : '请等待管理员审核通过后再正式登录。',
+    });
     setName('');
     setStudentId('');
     setEmail('');
@@ -148,6 +150,7 @@ export function AuthPage() {
     setFocus('');
     setHomepage('');
     setBio('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const onSaveProfile = async (e: React.FormEvent) => {
@@ -353,7 +356,7 @@ export function AuthPage() {
       </div>
 
       {tab === 'login' ? (
-        <form onSubmit={onLogin} className="paper-sheet space-y-5 p-6 sm:p-9">
+        <form onSubmit={onLogin} noValidate className="paper-sheet space-y-5 p-6 sm:p-9">
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
               {isEn ? 'Bound Email *' : '绑定邮箱 *'}
@@ -387,7 +390,7 @@ export function AuthPage() {
           </div>
         </form>
       ) : (
-        <form onSubmit={onRegister} className="paper-sheet space-y-5 p-6 sm:p-9">
+        <form onSubmit={onRegister} noValidate className="paper-sheet space-y-5 p-6 sm:p-9">
           <div className="rounded-xl border px-4 py-3 text-[13px] leading-relaxed" style={{ backgroundColor: 'var(--bg-fact)', borderColor: 'var(--border-fact)', color: 'var(--color-h1)' }}>
             {isEn
               ? 'Each person can bind only one email and one student ID. Duplicate IDs or emails are rejected automatically. To change your email later, contact the admin.'
@@ -562,9 +565,18 @@ export function AuthPage() {
             />
           </div>
 
-          {regError && !regField && (
-            <div className="rounded-xl border px-4 py-3 text-sm" style={{ backgroundColor: 'var(--bg-limit)', borderColor: 'var(--border-limit)', color: 'var(--color-limit)' }}>
+          {regError && (
+            <div className="rounded-xl border px-4 py-3 text-sm font-medium" style={{ backgroundColor: 'var(--bg-limit)', borderColor: 'var(--border-limit)', color: 'var(--color-limit)' }}>
               {regError}
+            </div>
+          )}
+
+          {regSuccess && (
+            <div className="rounded-xl border px-4 py-3 text-sm font-medium" style={{ backgroundColor: 'var(--bg-proof)', borderColor: 'var(--border-proof)', color: 'var(--color-main-title)' }}>
+              <div className="flex items-center gap-2">
+                <IconCheck className="h-4 w-4 shrink-0" />
+                <span>{regSuccess}</span>
+              </div>
             </div>
           )}
 
