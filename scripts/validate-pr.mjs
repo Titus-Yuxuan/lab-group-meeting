@@ -46,11 +46,11 @@ function getChangedFiles() {
     try {
       const out = execFileSync(
         'git',
-        ['diff', '--name-only', '--diff-filter=ACMR', ...target],
+        ['-c', 'core.quotepath=false', 'diff', '-z', '--name-only', '--diff-filter=ACMR', ...target],
         { cwd: ROOT, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] },
       );
       return out
-        .split('\n')
+        .split('\0')
         .map((s) => s.trim())
         .filter(Boolean);
     } catch {
