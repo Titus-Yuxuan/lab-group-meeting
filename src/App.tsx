@@ -34,7 +34,7 @@ function AppRoutes() {
         <Route path="/resources" element={<ResourcesPage />} />
         <Route path="/guide" element={<GuidePage />} />
         <Route path="/guide/" element={<GuidePage />} />
-        <Route path="/guide/templates" element={<GuidePage />} />
+        <Route path="/guide/templates" element={<Navigate to="/guide/" replace />} />
         <Route path="/submit" element={<SubmitPage />} />
         <Route path="/submit/" element={<SubmitPage />} />
 
@@ -52,7 +52,7 @@ function AppRoutes() {
         <Route path="/en/resources" element={<ResourcesPage />} />
         <Route path="/en/guide" element={<GuidePage />} />
         <Route path="/en/guide/" element={<GuidePage />} />
-        <Route path="/en/guide/templates" element={<GuidePage />} />
+        <Route path="/en/guide/templates" element={<Navigate to="/en/guide/" replace />} />
         <Route path="/en/submit" element={<SubmitPage />} />
         <Route path="/en/submit/" element={<SubmitPage />} />
 

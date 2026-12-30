@@ -599,7 +599,7 @@ export function SubmitPage() {
           to={`${prefix}/guide/`}
           className="underline underline-offset-4 hover:text-[var(--color-main-title)]"
         >
-          {isEn ? 'View naming guidelines & templates' : '查看命名规范与空白模板说明'}
+          {isEn ? 'View upload guide & FAQ' : '查看上传说明与常见问题'}
         </Link>
       </div>
     </div>
