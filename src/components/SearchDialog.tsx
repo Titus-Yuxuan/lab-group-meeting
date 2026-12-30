@@ -107,7 +107,7 @@ export function SearchDialog() {
           />
         </div>
 
-        <div className="mt-3 max-h-[340px] space-y-1.5 overflow-y-auto pr-1">
+        <div className="mt-3 max-h-[340px] space-y-1.5 overflow-x-hidden overflow-y-auto overscroll-x-none pr-1 touch-pan-y">
           {results.map((item) => (
             <button
               key={item.id}
