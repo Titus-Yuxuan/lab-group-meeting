@@ -1,9 +1,9 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { GlassStyles, GlassSurfaceProvider } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { AppProvider } from '@/lib/app-context';
-import { getBase } from '@/lib/data';
+import { getBase, isOfflinePreview } from '@/lib/data';
 import { AppShell } from '@/components/AppShell';
 
 import { HomePage } from '@/pages/HomePage';
@@ -63,16 +63,27 @@ function AppRoutes() {
 }
 
 export default function App() {
+  const inner = (
+    <AppProvider>
+      <AppRoutes />
+      <GlassToaster side="top" align="end" />
+    </AppProvider>
+  );
+
+  if (isOfflinePreview) {
+    return (
+      <GlassSurfaceProvider surface="hybrid">
+        <GlassStyles />
+        <HashRouter>{inner}</HashRouter>
+      </GlassSurfaceProvider>
+    );
+  }
+
   const basename = getBase().replace(/\/$/, '') || '/';
   return (
     <GlassSurfaceProvider surface="hybrid">
       <GlassStyles />
-      <BrowserRouter basename={basename}>
-        <AppProvider>
-          <AppRoutes />
-          <GlassToaster side="top" align="end" />
-        </AppProvider>
-      </BrowserRouter>
+      <BrowserRouter basename={basename}>{inner}</BrowserRouter>
     </GlassSurfaceProvider>
   );
 }

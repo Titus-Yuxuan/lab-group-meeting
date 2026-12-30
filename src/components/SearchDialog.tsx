@@ -95,7 +95,7 @@ export function SearchDialog() {
             value={query}
             onValueChange={setQuery}
             placeholder={isEn ? 'Search reports, scholars, papers, schedule...' : '搜索汇报标题、成员、论文或组会日程...'}
-            leadingIcon={<IconSearch className="h-4 w-4" />}
+            start={<IconSearch className="h-4 w-4" />}
             clearable
             className="w-full"
           />

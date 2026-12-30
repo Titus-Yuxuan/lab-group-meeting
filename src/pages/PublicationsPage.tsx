@@ -60,10 +60,10 @@ export function PublicationsPage() {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      toast.add({
-        title: isEn ? 'BibTeX Copied' : '已复制 BibTeX',
-        description: isEn ? 'Ready to paste into your manuscript.' : '可直接粘贴至论文参考文献。',
-      });
+      toast.success(
+        isEn ? 'BibTeX Copied' : '已复制 BibTeX',
+        { description: isEn ? 'Ready to paste into your manuscript.' : '可直接粘贴至论文参考文献。' },
+      );
       setTimeout(() => setCopiedId((curr) => (curr === id ? '' : curr)), 1800);
     } catch {
       // clipboard unavailable
@@ -93,7 +93,7 @@ export function PublicationsPage() {
               value={keyword}
               onValueChange={setKeyword}
               placeholder={isEn ? 'Search title, author, venue...' : '搜索标题、作者或期刊/会议...'}
-              leadingIcon={<IconSearch className="h-4 w-4" />}
+              start={<IconSearch className="h-4 w-4" />}
               clearable
               className="w-full"
             />

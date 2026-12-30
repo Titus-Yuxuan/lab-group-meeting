@@ -2,6 +2,7 @@ import React from 'react';
 
 export interface IconProps {
   className?: string;
+  style?: React.CSSProperties;
 }
 
 const base = (p: IconProps, d: React.ReactNode) => (
@@ -13,6 +14,7 @@ const base = (p: IconProps, d: React.ReactNode) => (
     strokeLinecap="round"
     strokeLinejoin="round"
     className={p.className || 'h-4 w-4'}
+    style={p.style}
     aria-hidden="true"
   >
     {d}

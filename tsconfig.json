@@ -17,7 +17,7 @@
       "@/*": ["./src/*"],
       "@config": ["./site.config.mjs"],
       "@data/*": ["./data/*"],
-      "@generated/*": ["./docs/.vitepress/.generated/*"]
+      "@generated/*": ["./.generated/*"]
     }
   },
   "include": ["src", "vite.config.ts"]

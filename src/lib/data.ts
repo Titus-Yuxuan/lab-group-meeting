@@ -130,7 +130,13 @@ export const schedule = scheduleData as ScheduleItem[];
 export const publications = publicationsData as PublicationItem[];
 export const resources = resourcesData as ResourceGroup[];
 
+declare const __LAB_OFFLINE__: boolean | undefined;
+
+export const isOfflinePreview =
+  typeof __LAB_OFFLINE__ !== 'undefined' && __LAB_OFFLINE__ === true;
+
 export function getBase(): string {
+  if (isOfflinePreview) return './';
   let b = siteConfig.base || '/';
   if (!b.startsWith('/')) b = '/' + b;
   if (!b.endsWith('/')) b = b + '/';

@@ -118,7 +118,7 @@ export function ReportsPage() {
               value={keyword}
               onValueChange={setKeyword}
               placeholder={isEn ? 'Search title, speaker, filename, tag...' : '搜索标题、汇报人、文件名或标签...'}
-              leadingIcon={<IconSearch className="h-4 w-4" />}
+              start={<IconSearch className="h-4 w-4" />}
               clearable
               className="w-full"
             />

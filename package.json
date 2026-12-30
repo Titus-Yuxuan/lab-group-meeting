@@ -8,6 +8,7 @@
     "prepare:data": "node scripts/convert-office.mjs && node scripts/build-index.mjs && node scripts/copy-assets.mjs",
     "dev": "npm run prepare:data && vite",
     "build": "npm run prepare:data && vite build",
+    "build:offline": "npm run prepare:data && OFFLINE_PREVIEW=true vite build",
     "preview": "vite preview",
     "validate:pr": "node scripts/validate-pr.mjs",
     "validate:all": "node scripts/validate-pr.mjs --all",

@@ -1,19 +1,26 @@
 # How to Submit a Report
 
-All group meeting reports are submitted directly through the **Submit (`/submit`)** page on this website. No extra software or external accounts are required.
+All group meeting reports are submitted through **GitHub Pull Requests (PRs)**. Choose the workflow that suits you best:
 
-## 3 Simple Steps
+## Option 1: Web Upload (No Git Needed)
 
-1. **Open the Submit Page**: Click **Submit** in the top navigation bar (or **Submit Report** on the Home page).
-2. **Fill in Details & Drop Files**:
-   - Required: meeting date, speaker name, report title, and at least one file (`.pdf`, `.pptx`, `.docx`, `.md`, `.html`, images, `.zip`, etc.).
-   - Optional: English title, tags, brief summary, and reference / cloud-drive links.
-   - Maximum total size per web submission: **25 MB**.
-3. **Enter Group Passcode & Submit**:
-   - Enter the group passcode provided by the admin and click **Submit Report**.
-   - Once you see the confirmation receipt, the admin will approve it and the report will appear automatically on the Home page, Archive, and your member profile (~1–2 minutes).
+1. Navigate to `reports/YYYY/YYYY-MM/` in the GitHub repository.
+2. Create a folder named `YYYY-MM-DD-Speaker-Topic` (e.g. `2026-12-30-WangWu-Benchmark-Demo`).
+3. Click `Add file → Upload files` and drag in any combination of `.pdf`, `.pptx`, `.docx`, `.md`, `.html`, or images.
+4. At the bottom, choose **Create a new branch for this commit and start a pull request**.
+5. Wait for the automated PR check to pass, then an admin merges it. The site updates automatically within ~1–2 minutes.
 
-## Tips
+## Option 2: Local Git PR
 
-- **Standalone HTML reports**: Inline CSS/JS/images into a single `.html` file for the most reliable sandboxed preview.
-- **PPTX / DOCX**: Original files are always preserved for download, while PDF previews are generated automatically upon publishing.
+```bash
+git checkout main && git pull origin main
+git checkout -b report/2026-12-30-wangwu
+mkdir -p "reports/2026/2026-12/2026-12-30-WangWu-Demo"
+cp ~/slides.pptx "reports/2026/2026-12/2026-12-30-WangWu-Demo/"
+npm run validate:all
+git add reports/
+git commit -m "report: 2026-12-30 WangWu Demo"
+git push -u origin report/2026-12-30-wangwu
+```
+
+Open a Pull Request on GitHub afterwards.

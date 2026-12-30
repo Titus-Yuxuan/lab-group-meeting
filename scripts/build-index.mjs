@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 const REPORTS_DIR = path.join(ROOT, 'reports');
 const DATA_DIR = path.join(ROOT, 'data');
 const PREVIEWS_DIR = path.join(ROOT, 'docs', 'public', '_previews');
-const GEN_DIR = path.join(ROOT, 'docs', '.vitepress', '.generated');
+const GEN_DIR = path.join(ROOT, '.generated');
 
 const OFFICE_EXTS = new Set(['.pptx', '.ppt', '.docx', '.doc']);
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif']);
@@ -431,7 +431,7 @@ function main() {
       '[build-index] NOTE: privateMode=true is active (noindex enabled, external repo links hidden).',
     );
     console.log(
-      '[build-index] Reminder: GitHub Free does not support Pages on Private repos. Deploy docs/.vitepress/dist/ via GitHub Pro/Team Pages, Cloudflare Access, or your lab server.',
+      '[build-index] Reminder: GitHub Free does not support Pages on Private repos. Deploy dist/ via GitHub Pro/Team Pages, Cloudflare Access, or your lab server.',
     );
   }
 }

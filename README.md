@@ -58,7 +58,7 @@ npm run validate:all  # 本地校验全部汇报目录与 JSON
 
 ## 液态玻璃主题与设计体系
 
-当前前端已完整迁移至 **React 19 + Tailwind CSS v4 + Vite 8**，不再使用 Vue 3 或 VitePress。运行 `npm run dev` 可在终端显示的地址预览中英文页面。
+当前前端使用 **React 19 + Tailwind CSS v4 + Vite 8**。运行 `npm run dev` 可在终端显示的地址预览中英文页面。
 
 - **原版 WebGL2 液态玻璃组件**：`src/components/liquid-glass/` 字节级拷贝自 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)（MIT），提供 `GlassTabs`、`GlassTabBar`、`GlassButton`、`GlassButtonGroup`、`GlassCard`、`GlassSelect`、`GlassInput`、`GlassDialog`、`GlassAccordion`、`GlassBadge` 与 `GlassToaster` 等原生组件（依赖 `@ui-sdk/core`、`@ui-sdk/react`）。
 - **暖纸白学术期刊风**：配色与排版令牌集中在 `src/styles.css`（主纸面 `#FCF9F2`、外围衬底 `#F3EFE6`、墨藏蓝 `#1E3246`、典雅赭金 `#A67C52`、衬线标题与经典三线表，深色模式联动暖炭墨色系 `#181613` / `#211E1A`）。

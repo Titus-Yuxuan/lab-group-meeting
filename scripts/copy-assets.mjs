@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const GEN_REPORTS = path.join(ROOT, 'docs', '.vitepress', '.generated', 'reports.json');
+const GEN_REPORTS = path.join(ROOT, '.generated', 'reports.json');
 const FILES_DIR = path.join(ROOT, 'docs', 'public', '_files');
 
 function main() {

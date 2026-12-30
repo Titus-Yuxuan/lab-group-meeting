@@ -188,10 +188,10 @@ export function SubmitPage() {
       setLinks('');
       setPasscode('');
       setFiles([]);
-      toast.add({
-        title: isEn ? 'Report Submitted' : '提交成功',
-        description: data.message,
-      });
+      toast.success(
+        isEn ? 'Report Submitted' : '提交成功',
+        { description: data.message },
+      );
     } catch {
       setErrorMsg(
         isEn

@@ -3,9 +3,7 @@ node_modules/
 
 # Build & cache
 dist/
-docs/.vitepress/dist/
-docs/.vitepress/cache/
-docs/.vitepress/.generated/
+/.generated/
 
 # Generated runtime assets (rebuilt automatically in CI & local build)
 docs/public/_files/
@@ -25,3 +23,8 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Local offline architecture & preview helpers (keep local only)
+overview/
+打开-项目全景架构图.html
+打开-组会网页预览.html
