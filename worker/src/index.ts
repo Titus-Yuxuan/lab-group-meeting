@@ -1219,19 +1219,17 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
     return jsonResponse({ ok: false, error: '无法解析表单数据，请使用 multipart/form-data。' }, 400, origin, env);
   }
 
-  const date = String(form.get('date') || '').trim();
-  // Speaker is strictly locked to the authenticated member account (ignore any client-supplied value)
+  // Submission date and submitter are strictly locked server-side (ignore client-supplied values)
+  const cstNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const date = `${cstNow.getUTCFullYear()}-${String(cstNow.getUTCMonth() + 1).padStart(2, '0')}-${String(cstNow.getUTCDate()).padStart(2, '0')}`;
   const speaker = authed.name.trim();
   const speakerId = authed.member_id || authed.id;
   const scheduleIdRaw = String(form.get('scheduleId') || '').trim();
-  const title = String(form.get('title') || '').trim();
+  const rawTitle = String(form.get('title') || '').trim();
   const titleEn = String(form.get('title_en') || '').trim();
   const summary = String(form.get('summary') || '').trim();
   const tagsRaw = String(form.get('tags') || '').trim();
   const linksRaw = String(form.get('links') || '').trim();
-
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return jsonResponse({ ok: false, error: '日期格式应为 YYYY-MM-DD。' }, 400, origin, env);
-  if (!speaker || !title) return jsonResponse({ ok: false, error: '汇报人与标题为必填项。' }, 400, origin, env);
 
   let linkedSchedule: { id: string; date: string; title: string } | null = null;
   if (scheduleIdRaw) {
@@ -1243,6 +1241,10 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
     }
     linkedSchedule = found;
   }
+
+  // If linked to a schedule, title MUST equal the schedule title; otherwise title is required
+  const title = linkedSchedule ? linkedSchedule.title.trim() : rawTitle;
+  if (!speaker || !title) return jsonResponse({ ok: false, error: '提交人与标题为必填项。' }, 400, origin, env);
 
   const files = form.getAll('files').filter((entry): entry is File => entry instanceof File && entry.size > 0);
   if (files.length === 0) return jsonResponse({ ok: false, error: '请至少上传一个汇报文件。' }, 400, origin, env);
@@ -1353,8 +1355,8 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
         body: [
           `本 PR 由已认证成员 **${authed.name}** 通过网页端 \`/submit\` 自动创建。`,
           '',
-          `- **日期**：${date}`,
-          `- **汇报人**：${speaker}`,
+          `- **提交日期**：${date}`,
+          `- **提交人**：${speaker}`,
           linkedSchedule ? `- **关联组会**：${linkedSchedule.title} (\`${linkedSchedule.id}\`)` : '',
           `- **主题**：${title}`,
           `- **标签**：${tags.length ? tags.join('、') : '（未填写）'}`,

@@ -14,15 +14,7 @@ import {
 import { config } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
-import { useLiveContent } from '@/lib/content';
-
-function todayStr(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+import { todayBeijingStr, useLiveContent } from '@/lib/content';
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -65,31 +57,10 @@ export function SubmitPage() {
     [schedules],
   );
 
-  const [date, setDate] = useState(todayStr());
+  const submitDate = todayBeijingStr();
   const [scheduleId, setScheduleId] = useState(() => searchParams.get('schedule') || '');
   const lockedSpeaker = user?.name || '';
-  const initializedScheduleRef = useRef(false);
-
-  // When schedules load and URL has ?schedule=<id>, pre-fill the meeting date automatically
-  useEffect(() => {
-    const paramId = searchParams.get('schedule') || '';
-    if (!paramId || sortedSchedules.length === 0 || initializedScheduleRef.current) return;
-    const match = sortedSchedules.find((s) => s.id === paramId);
-    if (match) {
-      setScheduleId(match.id);
-      setDate(match.date);
-      initializedScheduleRef.current = true;
-    }
-  }, [searchParams, sortedSchedules]);
-
-  const handleScheduleChange = (nextId: string) => {
-    setScheduleId(nextId);
-    const match = sortedSchedules.find((s) => s.id === nextId);
-    if (match) {
-      setDate(match.date);
-    }
-  };
-  const [title, setTitle] = useState('');
+  const [customTitle, setCustomTitle] = useState('');
   const [titleEn, setTitleEn] = useState('');
   const [tags, setTags] = useState('');
   const [summary, setSummary] = useState('');
@@ -100,6 +71,23 @@ export function SubmitPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [result, setResult] = useState<SubmitResult | null>(null);
+
+  const selectedSchedule = useMemo(
+    () => sortedSchedules.find((s) => s.id === scheduleId) || null,
+    [sortedSchedules, scheduleId],
+  );
+  const effectiveTitle = selectedSchedule ? selectedSchedule.title : customTitle;
+
+  const initializedScheduleRef = useRef(false);
+  useEffect(() => {
+    const paramId = searchParams.get('schedule') || '';
+    if (!paramId || sortedSchedules.length === 0 || initializedScheduleRef.current) return;
+    const match = sortedSchedules.find((s) => s.id === paramId);
+    if (match) {
+      setScheduleId(match.id);
+      initializedScheduleRef.current = true;
+    }
+  }, [searchParams, sortedSchedules]);
 
   const totalBytes = useMemo(() => files.reduce((sum, f) => sum + f.size, 0), [files]);
   const totalPct = Math.min(100, Math.round((totalBytes / maxTotalBytes) * 100));
@@ -176,12 +164,12 @@ export function SubmitPage() {
       );
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      setErrorMsg(isEn ? 'Please select a valid date.' : '请选择有效的汇报日期。');
-      return;
-    }
-    if (!lockedSpeaker.trim() || !title.trim()) {
-      setErrorMsg(isEn ? 'Speaker and report title are required.' : '请填写汇报标题并确认当前登录账号。');
+    if (!lockedSpeaker.trim() || !effectiveTitle.trim()) {
+      setErrorMsg(
+        isEn
+          ? 'Submitter account and report title are required.'
+          : '请填写汇报标题并确认当前登录账号。',
+      );
       return;
     }
     if (files.length === 0) {
@@ -194,12 +182,12 @@ export function SubmitPage() {
     }
 
     const form = new FormData();
-    form.append('date', date);
+    form.append('date', submitDate);
     form.append('speaker', lockedSpeaker.trim());
     if (scheduleId) {
       form.append('scheduleId', scheduleId);
     }
-    form.append('title', title.trim());
+    form.append('title', effectiveTitle.trim());
     if (titleEn.trim()) form.append('title_en', titleEn.trim());
     if (tags.trim()) form.append('tags', tags.trim());
     if (summary.trim()) form.append('summary', summary.trim());
@@ -216,7 +204,7 @@ export function SubmitPage() {
         return;
       }
       setResult(data);
-      setTitle('');
+      setCustomTitle('');
       setTitleEn('');
       setTags('');
       setSummary('');
@@ -370,7 +358,7 @@ export function SubmitPage() {
           </span>
           <select
             value={scheduleId}
-            onChange={(e) => handleScheduleChange(e.target.value)}
+            onChange={(e) => setScheduleId(e.target.value)}
             className="h-10 w-full rounded-xl border px-3.5 text-sm outline-none transition-colors focus:border-[var(--color-h2)]"
             style={{
               backgroundColor: 'var(--bg-paper)',
@@ -393,33 +381,39 @@ export function SubmitPage() {
           </select>
           <p className="m-0 text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
             {isEn
-              ? 'Selecting a meeting automatically fills its date and displays this report inside that meeting’s “View Report” section.'
-              : '选择后将自动填入该次组会日期；审核合并后，文档会出现在该次组会的「查看汇报」中。'}
+              ? 'When linked, the report title is locked to that meeting’s title and will appear inside its “View Report” section after merge.'
+              : '选择后汇报标题将自动锁定为该日程名称；审核合并后，文档会出现在该次组会的「查看汇报」中。'}
           </p>
         </label>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-[13px] font-semibold" style={{ color: 'var(--color-main-title)' }}>
-              {isEn ? 'Meeting Date *' : '汇报日期 *'}
+              {isEn ? 'Submission Date (today, locked)' : '提交日期（默认当天，不可修改）'}
             </span>
             <input
               type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-              className="h-10 w-full rounded-xl border px-3.5 font-mono text-sm outline-none transition-colors focus:border-[var(--color-h2)]"
+              value={submitDate}
+              readOnly
+              disabled
+              aria-readonly="true"
+              className="h-10 w-full cursor-not-allowed rounded-xl border px-3.5 font-mono text-sm font-medium opacity-85 outline-none"
               style={{
-                backgroundColor: 'var(--bg-paper)',
+                backgroundColor: 'var(--bg-subtle)',
                 borderColor: 'var(--border-mid)',
-                color: 'var(--color-text)',
+                color: 'var(--color-main-title)',
               }}
             />
+            <p className="m-0 text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
+              {isEn
+                ? 'Automatically set to today (Beijing Time) and cannot be modified.'
+                : '默认当天（北京时间），不可修改（服务端同步校验）。'}
+            </p>
           </label>
 
           <label className="block space-y-1.5">
             <span className="text-[13px] font-semibold" style={{ color: 'var(--color-main-title)' }}>
-              {isEn ? 'Speaker (locked to your account)' : '汇报人（默认本人，不可修改）'}
+              {isEn ? 'Submitter (locked to your account)' : '提交人（默认本人，不可修改）'}
             </span>
             <input
               type="text"
@@ -445,15 +439,44 @@ export function SubmitPage() {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-[13px] font-semibold" style={{ color: 'var(--color-main-title)' }}>
-              {isEn ? 'Report Title *' : '汇报标题 *'}
+              {selectedSchedule
+                ? isEn
+                  ? 'Report Title (locked to meeting)'
+                  : '汇报标题（已锁定为日程名称，不可修改）'
+                : isEn
+                  ? 'Report Title *'
+                  : '汇报标题 *'}
             </span>
-            <GlassInput
-              value={title}
-              onValueChange={setTitle}
-              placeholder={isEn ? 'e.g. Multimodal Retrieval Notes' : '例如：多模态检索文献精读'}
-              clearable
-              className="w-full"
-            />
+            {selectedSchedule ? (
+              <>
+                <input
+                  type="text"
+                  value={selectedSchedule.title}
+                  readOnly
+                  disabled
+                  aria-readonly="true"
+                  className="h-10 w-full cursor-not-allowed rounded-xl border px-3.5 text-sm font-medium opacity-85 outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-mid)',
+                    color: 'var(--color-main-title)',
+                  }}
+                />
+                <p className="m-0 text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
+                  {isEn
+                    ? 'Locked to the selected meeting title. Choose “Do not link” to enter a custom title.'
+                    : '已关联组会，必须与日程名称一致；如需自定义请先选择「不关联特定组会」。'}
+                </p>
+              </>
+            ) : (
+              <GlassInput
+                value={customTitle}
+                onValueChange={setCustomTitle}
+                placeholder={isEn ? 'e.g. Multimodal Retrieval Notes' : '例如：多模态检索文献精读'}
+                clearable
+                className="w-full"
+              />
+            )}
           </label>
 
           <label className="block space-y-1.5">
