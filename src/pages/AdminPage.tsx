@@ -80,9 +80,10 @@ export function AdminPage() {
   const [search, setSearch] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Create / Edit modal state
+  // Create / Edit / Detail modal state
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [editingUser, setEditingUser] = useState<AuthUser | null>(null);
+  const [detailUser, setDetailUser] = useState<AuthUser | null>(null);
   const [form, setForm] = useState<UserFormState>(emptyForm());
   const [formError, setFormError] = useState('');
   const [formField, setFormField] = useState('');
@@ -103,6 +104,7 @@ export function AdminPage() {
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         users?: AuthUser[];
+        sync?: { added?: string[]; removed?: string[]; error?: string };
         error?: string;
       };
       if (!res.ok || !data.ok) {
@@ -119,6 +121,12 @@ export function AdminPage() {
         return;
       }
       setUsers(data.users || []);
+      if (data.sync && (data.sync.added?.length || data.sync.removed?.length)) {
+        const parts: string[] = [];
+        if (data.sync.added?.length) parts.push(`补建 ${data.sync.added.length} 张`);
+        if (data.sync.removed?.length) parts.push(`删除 ${data.sync.removed.length} 张孤立卡片`);
+        toast.success('已与成员列表完成对照同步', { description: parts.join('，') });
+      }
       setUnlocked(true);
     } catch {
       setErrorMsg('网络请求失败，请重试。');
@@ -312,8 +320,10 @@ export function AdminPage() {
       headers: headers(),
       body: '{}',
     });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
     if (res.ok) {
-      toast.success(`已删除 ${u.name}`);
+      toast.success(`已删除 ${u.name}`, { description: data.message });
+      if (detailUser?.id === u.id) setDetailUser(null);
       await loadUsers();
     }
   };
@@ -514,6 +524,13 @@ export function AdminPage() {
                         </td>
                         <td>
                           <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDetailUser(u)}
+                              className="acad-badge cursor-pointer"
+                            >
+                              详情
+                            </button>
                             {u.status === 'pending' && (
                               <>
                                 <button
@@ -554,6 +571,168 @@ export function AdminPage() {
                 </tbody>
               </table>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Full Applicant / User Detail Modal */}
+      {detailUser && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-x-hidden overscroll-x-none bg-[#181613]/35 px-4 pt-20 pb-8 backdrop-blur-sm touch-pan-y"
+          onClick={() => setDetailUser(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="paper-sheet max-h-[calc(100vh-7rem)] w-full max-w-xl space-y-5 overflow-x-hidden overflow-y-auto overscroll-x-none p-6 sm:p-8 touch-pan-y"
+          >
+            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-light)' }}>
+              <div>
+                <h2 className="font-editorial text-xl font-bold" style={{ color: 'var(--color-main-title)' }}>
+                  申请 / 用户完整信息
+                </h2>
+                <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                  ID: <span className="font-mono">{detailUser.id}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailUser(null)}
+                className="cursor-pointer rounded-full p-1 hover:bg-black/5"
+                aria-label="关闭"
+              >
+                <IconX className="h-5 w-5" />
+              </button>
+            </div>
+
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3.5 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>姓名</dt>
+                <dd className="mt-0.5 font-semibold" style={{ color: 'var(--color-main-title)' }}>{detailUser.name}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>英文名 / 拼音</dt>
+                <dd className="mt-0.5">{detailUser.name_en || '（未填写）'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>学号</dt>
+                <dd className="mt-0.5 font-mono">{detailUser.student_id}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>绑定邮箱</dt>
+                <dd className="mt-0.5 break-all font-mono">{detailUser.email}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>是否为课题组成员</dt>
+                <dd className="mt-0.5">
+                  <span className={`acad-badge ${detailUser.is_lab_member ? 'acad-badge-navy' : ''}`}>
+                    {detailUser.is_lab_member ? '是' : '否'}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>身份 / 年份</dt>
+                <dd className="mt-0.5">
+                  {ROLE_OPTIONS.find((r) => r.value === detailUser.role)?.label || detailUser.role}
+                  {detailUser.year ? ` · ${detailUser.year}` : ''}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>当前状态</dt>
+                <dd className="mt-0.5">
+                  <span className={`acad-badge ${(STATUS_BADGE[detailUser.status] || STATUS_BADGE.pending).cls}`}>
+                    {(STATUS_BADGE[detailUser.status] || STATUS_BADGE.pending).label}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>关联成员卡片</dt>
+                <dd className="mt-0.5 font-mono text-xs">{detailUser.member_id || '（无）'}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>研究方向</dt>
+                <dd className="mt-0.5">{detailUser.focus || '（未填写）'}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>个人主页</dt>
+                <dd className="mt-0.5 break-all">
+                  {detailUser.homepage ? (
+                    <a
+                      href={detailUser.homepage}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2"
+                      style={{ color: 'var(--color-fact)' }}
+                    >
+                      {detailUser.homepage}
+                    </a>
+                  ) : (
+                    '（未填写）'
+                  )}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>简短简介</dt>
+                <dd className="mt-0.5 whitespace-pre-wrap leading-relaxed">{detailUser.bio || '（未填写）'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>申请时间</dt>
+                <dd className="mt-0.5 font-mono text-xs">{detailUser.created_at ? new Date(detailUser.created_at).toLocaleString('zh-CN') : '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>审核时间</dt>
+                <dd className="mt-0.5 font-mono text-xs">{detailUser.reviewed_at ? new Date(detailUser.reviewed_at).toLocaleString('zh-CN') : '尚未审核'}</dd>
+              </div>
+              {detailUser.review_note && (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>审核备注</dt>
+                  <dd className="mt-0.5">{detailUser.review_note}</dd>
+                </div>
+              )}
+            </dl>
+
+            <div className="flex flex-wrap justify-end gap-2 border-t pt-4" style={{ borderColor: 'var(--border-light)' }}>
+              {detailUser.status === 'pending' && (
+                <>
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
+                    className="bg-[#2E7D32] text-[#FCF9F2]"
+                    onClick={async () => {
+                      const target = detailUser;
+                      setDetailUser(null);
+                      await approve(target);
+                    }}
+                  >
+                    通过审核
+                  </GlassButton>
+                  <GlassButton
+                    size="sm"
+                    onClick={async () => {
+                      const target = detailUser;
+                      setDetailUser(null);
+                      await reject(target);
+                    }}
+                  >
+                    驳回
+                  </GlassButton>
+                </>
+              )}
+              <GlassButton
+                size="sm"
+                material="tinted"
+                className="bg-[#1E3246] text-[#FCF9F2]"
+                onClick={() => {
+                  const target = detailUser;
+                  setDetailUser(null);
+                  openEdit(target);
+                }}
+              >
+                编辑
+              </GlassButton>
+              <GlassButton size="sm" onClick={() => setDetailUser(null)}>
+                关闭
+              </GlassButton>
+            </div>
           </div>
         </div>
       )}

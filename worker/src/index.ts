@@ -627,16 +627,184 @@ async function handleAdminVerify(request: Request, env: Env, origin: string | nu
   return jsonResponse({ ok: true }, 200, origin, env);
 }
 
+const DEMO_SEED_IDS = new Set(['chen-ming', 'zhang-san', 'li-si', 'wang-wu']);
+
+function buildPublicMemberJson(user: {
+  memberId: string;
+  name: string;
+  name_en: string;
+  role: string;
+  year: string;
+  focus: string[];
+  homepage: string;
+  bio: string;
+}) {
+  const roleInfo = ROLE_META[user.role] || ROLE_META.Master;
+  return {
+    id: user.memberId,
+    name: user.name,
+    name_en: user.name_en || user.name,
+    role: user.role,
+    role_zh: roleInfo.role_zh,
+    role_en: roleInfo.role_en,
+    status: roleInfo.status,
+    year: user.year,
+    focus: user.focus,
+    focus_en: user.focus,
+    email: '', // Keep member email private in D1
+    homepage: user.homepage,
+    github: '',
+    bio: user.bio,
+    bio_en: user.bio,
+  };
+}
+
+/**
+ * Reconciles GitHub `data/members/*.json` against D1 `users` (approved + is_lab_member=1).
+ * - Creates/updates missing member cards for approved lab members directly on `main`.
+ * - Deletes any orphan card file not backed by an approved lab member (preserving 4 demo seeds).
+ * - Performs a single atomic Git Data API commit only when changes are needed.
+ */
+async function reconcileMemberCards(
+  env: Env,
+): Promise<{ added: string[]; removed: string[]; error?: string }> {
+  const added: string[] = [];
+  const removed: string[] = [];
+  if (!env.GITHUB_TOKEN) return { added, removed };
+
+  try {
+    const { results: allUsers } = await env.DB.prepare('SELECT * FROM users').all<UserRow>();
+    const activeMembers = allUsers.filter((u) => u.status === 'approved' && u.is_lab_member !== 0);
+    const inactiveWithCard = allUsers.filter(
+      (u) => (u.status !== 'approved' || u.is_lab_member === 0) && Boolean(u.member_id),
+    );
+
+    const baseBranch = env.GITHUB_BRANCH || 'main';
+    const listRes = await ghFetch(
+      env,
+      `/contents/data/members?ref=${encodeURIComponent(baseBranch)}`,
+    );
+    const existingFiles: { name: string; path: string; sha: string }[] =
+      listRes.status === 200 ? ((await listRes.json()) as any[]) : [];
+    const existingJsonFiles = existingFiles.filter((f) => f.name.endsWith('.json'));
+    const existingMap = new Map(existingJsonFiles.map((f) => [f.name.slice(0, -5), f]));
+
+    const validIds = new Set<string>();
+    const treeEntries: { path: string; mode: string; type: string; sha: string | null }[] = [];
+
+    // Ensure every approved lab member has a card file and member_id in D1
+    const takenIds = new Set<string>(existingMap.keys());
+    for (const u of activeMembers) {
+      let memberId = (u.member_id || '').trim();
+      if (!memberId) {
+        const base = toAsciiSlug(u.name_en) || `m-${randomShortId()}`;
+        memberId = takenIds.has(base) || DEMO_SEED_IDS.has(base)
+          ? `${base}-${randomShortId().slice(0, 4)}`
+          : base;
+        await env.DB.prepare('UPDATE users SET member_id = ?1 WHERE id = ?2')
+          .bind(memberId, u.id)
+          .run();
+      }
+      takenIds.add(memberId);
+      validIds.add(memberId);
+
+      if (!existingMap.has(memberId)) {
+        const memberObj = buildPublicMemberJson({
+          memberId,
+          name: u.name,
+          name_en: u.name_en,
+          role: u.role,
+          year: u.year,
+          focus: splitList(u.focus),
+          homepage: u.homepage,
+          bio: u.bio,
+        });
+        const blob = await ghJson<{ sha: string }>(env, '/git/blobs', {
+          method: 'POST',
+          body: JSON.stringify({
+            content: JSON.stringify(memberObj, null, 2) + '\n',
+            encoding: 'utf-8',
+          }),
+        });
+        treeEntries.push({
+          path: `data/members/${memberId}.json`,
+          mode: '100644',
+          type: 'blob',
+          sha: blob.sha,
+        });
+        added.push(memberId);
+      }
+    }
+
+    // Clear stale member_id on non-member / disabled / rejected / pending users
+    for (const u of inactiveWithCard) {
+      await env.DB.prepare('UPDATE users SET member_id = "" WHERE id = ?1').bind(u.id).run();
+    }
+
+    // Delete every orphan card file not belonging to an approved lab member (or demo seed)
+    for (const [id, file] of existingMap.entries()) {
+      if (!validIds.has(id) && !DEMO_SEED_IDS.has(id)) {
+        treeEntries.push({
+          path: file.path,
+          mode: '100644',
+          type: 'blob',
+          sha: null,
+        });
+        removed.push(id);
+      }
+    }
+
+    if (treeEntries.length === 0) return { added, removed };
+
+    const refData = await ghJson<{ object: { sha: string } }>(
+      env,
+      `/git/ref/heads/${encodeURIComponent(baseBranch)}`,
+    );
+    const parentSha = refData.object.sha;
+    const parentCommit = await ghJson<{ tree: { sha: string } }>(
+      env,
+      `/git/commits/${parentSha}`,
+    );
+    const newTree = await ghJson<{ sha: string }>(env, '/git/trees', {
+      method: 'POST',
+      body: JSON.stringify({
+        base_tree: parentCommit.tree.sha,
+        tree: treeEntries,
+      }),
+    });
+    const summaryParts: string[] = [];
+    if (added.length) summaryParts.push(`add ${added.join(',')}`);
+    if (removed.length) summaryParts.push(`remove ${removed.join(',')}`);
+    const newCommit = await ghJson<{ sha: string }>(env, '/git/commits', {
+      method: 'POST',
+      body: JSON.stringify({
+        message: `chore(members): reconcile cards (${summaryParts.join('; ')})`,
+        tree: newTree.sha,
+        parents: [parentSha],
+      }),
+    });
+    await ghJson(env, `/git/refs/heads/${encodeURIComponent(baseBranch)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ sha: newCommit.sha }),
+    });
+
+    return { added, removed };
+  } catch (err: any) {
+    return { added, removed, error: String(err?.message || '').slice(0, 160) };
+  }
+}
+
 async function handleAdminListUsers(request: Request, env: Env, origin: string | null): Promise<Response> {
   if (!(await isAdminAuthorized(request, env))) {
     return jsonResponse({ ok: false, error: '无管理员权限。' }, 401, origin, env);
   }
+  const sync = await reconcileMemberCards(env);
   const { results } = await env.DB.prepare(
     `SELECT * FROM users ORDER BY
       CASE status WHEN 'pending' THEN 1 WHEN 'approved' THEN 2 WHEN 'rejected' THEN 3 ELSE 4 END,
       created_at DESC`,
   ).all<UserRow>();
-  return jsonResponse({ ok: true, users: results.map(toPublicUser) }, 200, origin, env);
+  return jsonResponse({ ok: true, users: results.map(toPublicUser), sync }, 200, origin, env);
 }
 
 async function handleAdminApprove(
@@ -724,7 +892,8 @@ async function handleAdminReject(
     .bind(nowIso, note, userId)
     .run();
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(userId).run();
-  return jsonResponse({ ok: true, message: '已驳回该申请。' }, 200, origin, env);
+  const sync = await reconcileMemberCards(env);
+  return jsonResponse({ ok: true, sync, message: '已驳回该申请并同步成员列表。' }, 200, origin, env);
 }
 
 async function handleAdminUpdateEmail(
@@ -1017,15 +1186,20 @@ async function handleAdminUpdateUser(
     await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(userId).run();
   }
 
+  const sync = await reconcileMemberCards(env);
   const updated = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(userId).first<UserRow>();
   return jsonResponse(
     {
       ok: true,
       user: updated ? toPublicUser(updated) : undefined,
-      memberPrError: memberPrError || undefined,
-      message: memberPrError
-        ? `用户信息已保存，但成员卡片写入失败：${memberPrError}`
-        : '用户信息已更新。',
+      sync,
+      memberPrError: memberPrError || sync.error || undefined,
+      message:
+        memberPrError || sync.error
+          ? `用户信息已保存，但成员卡片同步失败：${memberPrError || sync.error}`
+          : sync.removed.length
+            ? `用户信息已更新，并同步清理 ${sync.removed.length} 张失效成员卡片。`
+            : '用户信息已更新并同步成员列表。',
     },
     200,
     origin,
@@ -1044,7 +1218,19 @@ async function handleAdminDeleteUser(
   }
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(userId).run();
   await env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(userId).run();
-  return jsonResponse({ ok: true, message: '已删除该记录。' }, 200, origin, env);
+  const sync = await reconcileMemberCards(env);
+  return jsonResponse(
+    {
+      ok: true,
+      sync,
+      message: sync.removed.length
+        ? `已删除该账号，并同步移除对应成员卡片（${sync.removed.join(', ')}）。`
+        : '已删除该账号。',
+    },
+    200,
+    origin,
+    env,
+  );
 }
 
 /* ==================== Legacy / Direct Member Apply ==================== */
