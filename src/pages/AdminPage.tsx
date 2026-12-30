@@ -216,13 +216,19 @@ export function AdminPage() {
             value={passInput}
             onValueChange={setPassInput}
             placeholder={isEn ? 'Admin passcode' : '输入管理口令'}
+            className="w-full"
           />
           {errorMsg && (
             <div className="text-xs font-semibold" style={{ color: 'var(--color-limit)' }}>
               {errorMsg}
             </div>
           )}
-          <GlassButton type="submit" material="tinted" size="md" className="w-full justify-center">
+          <GlassButton
+            type="submit"
+            material="tinted"
+            size="md"
+            className="w-full justify-center bg-[#1E3246] text-[#FCF9F2]"
+          >
             {isEn ? 'Unlock Console' : '进入审核后台'}
           </GlassButton>
         </form>

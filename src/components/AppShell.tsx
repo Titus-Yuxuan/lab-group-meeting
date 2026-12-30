@@ -135,7 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               asChild
               size="sm"
               material={isMember ? undefined : 'tinted'}
-              className="hidden sm:inline-flex"
+              className={`hidden sm:inline-flex ${isMember ? '' : 'bg-[#1E3246] text-[#FCF9F2]'}`}
             >
               <Link to={`${prefix}/auth`} className="no-underline">
                 {isMember && user

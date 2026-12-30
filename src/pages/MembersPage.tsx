@@ -50,6 +50,7 @@ export function MembersPage() {
           asChild
           size="sm"
           material="tinted"
+          className="bg-[#1E3246] text-[#FCF9F2]"
           icon={<IconScholars className="h-3.5 w-3.5" />}
         >
           <Link to={`${prefix}/auth?tab=register`}>

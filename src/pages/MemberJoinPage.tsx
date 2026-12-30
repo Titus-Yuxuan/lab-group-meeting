@@ -366,6 +366,7 @@ export function MemberJoinPage() {
             size="lg"
             material="tinted"
             disabled={submitting}
+            className="bg-[#1E3246] text-[#FCF9F2]"
             icon={<IconScholars className="h-4 w-4" />}
           >
             {submitting

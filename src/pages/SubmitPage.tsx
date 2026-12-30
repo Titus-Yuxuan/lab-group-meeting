@@ -234,7 +234,7 @@ export function SubmitPage() {
               : '当前为游客模式，仅支持在线查看归档内容，不能下载或新增上传。请使用审核通过的绑定邮箱登录后继续。'}
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <GlassButton asChild material="tinted" size="md">
+            <GlassButton asChild material="tinted" size="md" className="bg-[#1E3246] text-[#FCF9F2]">
               <Link to={`${prefix}/auth?next=${encodeURIComponent(`${prefix}/submit`)}`}>
                 {isEn ? 'Sign In' : '去登录'}
               </Link>

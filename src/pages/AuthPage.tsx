@@ -175,7 +175,7 @@ export function AuthPage() {
           </p>
 
           <div className="flex flex-wrap gap-2.5 pt-1">
-            <GlassButton asChild material="tinted" size="sm">
+            <GlassButton asChild material="tinted" size="sm" className="bg-[#1E3246] text-[#FCF9F2]">
               <Link to={`${prefix}/submit`}>{isEn ? 'Submit Report' : '去上传汇报'}</Link>
             </GlassButton>
             <GlassButton asChild size="sm">
@@ -244,7 +244,7 @@ export function AuthPage() {
 
       {tab === 'login' ? (
         <form onSubmit={onLogin} className="paper-sheet space-y-5 p-6 sm:p-9">
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
               {isEn ? 'Bound Email *' : '绑定邮箱 *'}
             </label>
@@ -253,10 +253,11 @@ export function AuthPage() {
               value={loginEmail}
               onValueChange={setLoginEmail}
               placeholder="name@example.edu"
+              className="w-full"
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
               {isEn ? 'Password *' : '登录密码 *'}
             </label>
@@ -265,6 +266,7 @@ export function AuthPage() {
               value={loginPassword}
               onValueChange={setLoginPassword}
               placeholder={isEn ? 'Enter your password' : '输入注册时设置的密码'}
+              className="w-full"
             />
           </div>
 
@@ -291,7 +293,13 @@ export function AuthPage() {
               {isEn ? 'Admin Review Console' : '管理员审核入口'}
             </Link>
 
-            <GlassButton type="submit" size="lg" material="tinted" disabled={loginLoading}>
+            <GlassButton
+              type="submit"
+              size="lg"
+              material="tinted"
+              disabled={loginLoading}
+              className="bg-[#1E3246] text-[#FCF9F2]"
+            >
               {loginLoading ? (isEn ? 'Signing in...' : '登录中...') : isEn ? 'Sign In' : '登录'}
             </GlassButton>
           </div>
@@ -328,14 +336,14 @@ export function AuthPage() {
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? 'Full Name *' : '姓名 *'}
               </label>
-              <GlassInput value={name} onValueChange={setName} placeholder={isEn ? 'e.g. Ming Zhang' : '如：张明'} />
+              <GlassInput value={name} onValueChange={setName} placeholder={isEn ? 'e.g. Ming Zhang' : '如：张明'} className="w-full" />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? 'Student ID *' : '学号 *'}
               </label>
@@ -349,6 +357,7 @@ export function AuthPage() {
                   }
                 }}
                 placeholder={isEn ? 'e.g. 20260001' : '如：20260001'}
+                className="w-full"
               />
               {regField === 'student_id' && regError && (
                 <div className="text-xs font-semibold" style={{ color: 'var(--color-limit)' }}>
@@ -359,7 +368,7 @@ export function AuthPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? 'Unique Email *' : '绑定邮箱 *'}
               </label>
@@ -374,6 +383,7 @@ export function AuthPage() {
                   }
                 }}
                 placeholder="name@example.edu"
+                className="w-full"
               />
               {regField === 'email' && regError && (
                 <div className="text-xs font-semibold" style={{ color: 'var(--color-limit)' }}>
@@ -382,27 +392,27 @@ export function AuthPage() {
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? 'English Name (optional)' : '英文名 / 拼音（选填）'}
               </label>
-              <GlassInput value={nameEn} onValueChange={setNameEn} placeholder="e.g. Ming Zhang" />
+              <GlassInput value={nameEn} onValueChange={setNameEn} placeholder="e.g. Ming Zhang" className="w-full" />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? 'Password (min 6 chars) *' : '设置登录密码（至少 6 位）*'}
               </label>
-              <GlassInput type="password" value={password} onValueChange={setPassword} placeholder="••••••" />
+              <GlassInput type="password" value={password} onValueChange={setPassword} placeholder="••••••" className="w-full" />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? 'Confirm Password *' : '确认密码 *'}
               </label>
-              <GlassInput type="password" value={password2} onValueChange={setPassword2} placeholder="••••••" />
+              <GlassInput type="password" value={password2} onValueChange={setPassword2} placeholder="••••••" className="w-full" />
             </div>
           </div>
 
@@ -425,25 +435,25 @@ export function AuthPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? 'Year Joined (optional)' : '入学 / 加入年份（选填）'}
               </label>
-              <GlassInput value={year} onValueChange={setYear} placeholder="2026" />
+              <GlassInput value={year} onValueChange={setYear} placeholder="2026" className="w-full" />
             </div>
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
                 {isEn ? 'Research Interests (optional)' : '研究方向（逗号分隔，选填）'}
               </label>
-              <GlassInput value={focus} onValueChange={setFocus} placeholder={isEn ? 'VLM, Trustworthy AI' : '如：多模态学习, 可信 AI'} />
+              <GlassInput value={focus} onValueChange={setFocus} placeholder={isEn ? 'VLM, Trustworthy AI' : '如：多模态学习, 可信 AI'} className="w-full" />
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold tracking-wide" style={{ color: 'var(--color-main-title)' }}>
               {isEn ? 'Personal Homepage (optional)' : '个人主页（选填）'}
             </label>
-            <GlassInput value={homepage} onValueChange={setHomepage} placeholder="https://..." />
+            <GlassInput value={homepage} onValueChange={setHomepage} placeholder="https://..." className="w-full" />
           </div>
 
           <div className="space-y-1.5">
@@ -483,6 +493,7 @@ export function AuthPage() {
               size="lg"
               material="tinted"
               disabled={regLoading}
+              className="bg-[#1E3246] text-[#FCF9F2]"
               icon={<IconScholars className="h-4 w-4" />}
             >
               {regLoading

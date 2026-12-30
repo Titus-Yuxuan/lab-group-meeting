@@ -80,6 +80,7 @@ export function GuidePage() {
           asChild
           material="tinted"
           size="sm"
+          className="bg-[#1E3246] text-[#FCF9F2]"
           icon={<IconUpload className="h-3.5 w-3.5" />}
         >
           <Link to={`${prefix}/submit`}>
