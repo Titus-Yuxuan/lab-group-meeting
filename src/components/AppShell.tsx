@@ -139,7 +139,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Link to={`${prefix}/auth`} className="no-underline">
                 {isMember && user
-                  ? user.name
+                  ? isEn
+                    ? `Hello, ${user.name}`
+                    : `你好，${user.name}`
                   : isEn
                     ? 'Sign In'
                     : '登录 / 注册'}
@@ -232,7 +234,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
               >
                 {isMember && user
-                  ? `${user.name}（已登录）`
+                  ? isEn
+                    ? `Hello, ${user.name}`
+                    : `你好，${user.name}`
                   : isEn
                     ? 'Sign In / Register (Guest: View Only)'
                     : '登录 / 注册（当前游客仅查看）'}
