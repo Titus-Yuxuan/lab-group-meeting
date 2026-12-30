@@ -118,7 +118,7 @@ async function ghFetch(
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'lab-report-submit-worker/1.0',
+      'User-Agent': 'lab-submit/1.0',
       'Content-Type': 'application/json',
       ...(init.headers || {}),
     },
@@ -143,7 +143,7 @@ export default {
     }
 
     if (request.method === 'GET') {
-      return jsonResponse({ ok: true, service: 'lab-report-submit-worker' }, 200, origin, env);
+      return jsonResponse({ ok: true, service: 'lab-submit' }, 200, origin, env);
     }
 
     if (request.method !== 'POST') {

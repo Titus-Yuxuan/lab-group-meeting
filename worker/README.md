@@ -9,7 +9,7 @@
 ## 第 1 步：创建一个最小权限的 Fine-grained GitHub Token
 
 1. 打开 GitHub：**Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**；
-2. **Token name**：`lab-report-submit-worker`；
+2. **Token name**：`lab-submit`；
 3. **Repository access**：选择 **`Only select repositories`** → 勾选 `Titus-Yuxuan/lab-group-meeting`；
 4. **Permissions → Repository permissions**：
    - **Contents**：`Read and write`
@@ -20,7 +20,7 @@
 ## 第 2 步：部署 Cloudflare Worker（约 2 分钟）
 
 ```bash
-cd /Users/cyans/papaer/lab-group-meeting/worker
+cd /Users/cyans/paper/lab-group-meeting/worker
 
 # 1. 登录 Cloudflare（会弹出浏览器授权）
 npx wrangler login
@@ -36,7 +36,7 @@ npx wrangler deploy
 部署完成后，终端会打印一个 HTTPS 地址，例如：
 
 ```text
-https://lab-report-submit-worker.<你的子域名>.workers.dev
+https://lab-submit.<你的子域名>.workers.dev
 ```
 
 ## 第 3 步：把 Worker 地址填入前端配置
@@ -46,7 +46,7 @@ https://lab-report-submit-worker.<你的子域名>.workers.dev
 ```js
 submission: {
   enabled: true,
-  endpoint: 'https://lab-report-submit-worker.<你的子域名>.workers.dev',
+  endpoint: 'https://lab-submit.<你的子域名>.workers.dev',
   maxTotalMB: 25,
   maxFileMB: 25,
 },

@@ -1,4 +1,4 @@
-name = "lab-report-submit-worker"
+name = "lab-submit"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
 
