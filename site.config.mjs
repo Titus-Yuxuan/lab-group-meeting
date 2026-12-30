@@ -5,20 +5,24 @@
  * GitHub Pages 路径配置、文件大小限制和公/私有模式切换。
  */
 
+/* global __LAB_PRIVATE_MODE__, __LAB_SITE_BASE__, __LAB_SUBMIT_ENDPOINT__ */
 const envPrivate =
-  typeof process !== 'undefined' &&
-  process.env &&
-  String(process.env.PRIVATE_MODE || '').toLowerCase() === 'true';
+  (typeof __LAB_PRIVATE_MODE__ !== 'undefined' && __LAB_PRIVATE_MODE__ === true) ||
+  (typeof process !== 'undefined' &&
+    process.env &&
+    String(process.env.PRIVATE_MODE || '').toLowerCase() === 'true');
 
 const envBase =
-  typeof process !== 'undefined' && process.env && process.env.SITE_BASE
+  (typeof __LAB_SITE_BASE__ !== 'undefined' && __LAB_SITE_BASE__) ||
+  (typeof process !== 'undefined' && process.env && process.env.SITE_BASE
     ? process.env.SITE_BASE
-    : null;
+    : null);
 
 const envSubmitEndpoint =
-  typeof process !== 'undefined' && process.env && process.env.SUBMIT_ENDPOINT
+  (typeof __LAB_SUBMIT_ENDPOINT__ !== 'undefined' && __LAB_SUBMIT_ENDPOINT__) ||
+  (typeof process !== 'undefined' && process.env && process.env.SUBMIT_ENDPOINT
     ? process.env.SUBMIT_ENDPOINT
-    : null;
+    : null);
 
 export const siteConfig = {
   /** 课题组名称（中/英） */

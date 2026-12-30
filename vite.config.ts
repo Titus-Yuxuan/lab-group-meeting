@@ -26,6 +26,11 @@ export default defineConfig({
   publicDir: 'docs/public',
   define: {
     __LAB_OFFLINE__: JSON.stringify(isOffline),
+    __LAB_SUBMIT_ENDPOINT__: JSON.stringify(process.env.SUBMIT_ENDPOINT || ''),
+    __LAB_PRIVATE_MODE__: JSON.stringify(
+      String(process.env.PRIVATE_MODE || '').toLowerCase() === 'true',
+    ),
+    __LAB_SITE_BASE__: JSON.stringify(process.env.SITE_BASE || ''),
   },
   plugins: [
     react(),
