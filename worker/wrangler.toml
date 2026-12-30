@@ -13,6 +13,11 @@ AUTO_MERGE = "false"
 MAX_TOTAL_MB = "25"
 MAX_FILE_MB = "25"
 
+[[d1_databases]]
+binding = "DB"
+database_name = "lab-auth-db"
+database_id = "fcb39f0c-3b0d-4017-8366-0de5556c235b"
+
 # 敏感配置请通过 `npx wrangler secret put <NAME>` 加密写入，绝不要写进本文件！
 # 必需 Secrets:
 #   - GITHUB_TOKEN     (Fine-grained PAT, 仅授权本仓库 Contents: RW + Pull requests: RW)

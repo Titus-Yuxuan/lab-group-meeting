@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
@@ -13,6 +13,7 @@ import {
 } from '@/components/AcademicIcons';
 import { config, members } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
+import { useAuth } from '@/lib/auth';
 
 function todayStr(): string {
   const d = new Date();
@@ -43,6 +44,7 @@ interface SubmitResult {
 
 export function SubmitPage() {
   const { isEn, prefix } = useApp();
+  const { user, isMember, authHeaders } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const endpoint = config.submission?.endpoint?.trim() || '';
@@ -56,7 +58,13 @@ export function SubmitPage() {
   );
 
   const [date, setDate] = useState(todayStr());
-  const [speaker, setSpeaker] = useState('');
+  const [speaker, setSpeaker] = useState(() => user?.name || '');
+
+  useEffect(() => {
+    if (isMember && user?.name && !speaker) {
+      setSpeaker(user.name);
+    }
+  }, [isMember, user?.name, speaker]);
   const [title, setTitle] = useState('');
   const [titleEn, setTitleEn] = useState('');
   const [tags, setTags] = useState('');
@@ -156,8 +164,8 @@ export function SubmitPage() {
       setErrorMsg(isEn ? 'Please attach at least one report file.' : '请至少上传一个汇报文件。');
       return;
     }
-    if (!passcode.trim()) {
-      setErrorMsg(isEn ? 'Please enter the group submission passcode.' : '请输入课题组提交口令。');
+    if (!isMember && !passcode.trim()) {
+      setErrorMsg(isEn ? 'Please sign in first.' : '请先登录已通过审核的课题组账号后再上传汇报。');
       return;
     }
 
@@ -169,12 +177,12 @@ export function SubmitPage() {
     if (tags.trim()) form.append('tags', tags.trim());
     if (summary.trim()) form.append('summary', summary.trim());
     if (links.trim()) form.append('links', links.trim());
-    form.append('passcode', passcode.trim());
+    if (!isMember && passcode.trim()) form.append('passcode', passcode.trim());
     for (const f of files) form.append('files', f, f.name);
 
     setSubmitting(true);
     try {
-      const res = await fetch(endpoint, { method: 'POST', body: form });
+      const res = await fetch(endpoint, { method: 'POST', headers: authHeaders(), body: form });
       const data = (await res.json().catch(() => ({}))) as SubmitResult;
       if (!res.ok || !data.ok) {
         setErrorMsg(data.error || (isEn ? 'Submission failed.' : '提交失败，请稍后重试。'));
@@ -202,6 +210,45 @@ export function SubmitPage() {
       setSubmitting(false);
     }
   };
+
+  if (!isMember) {
+    return (
+      <div className="mx-auto max-w-[680px] space-y-6 pt-8">
+        <div className="paper-sheet space-y-5 p-8 text-center sm:p-11">
+          <div
+            className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border"
+            style={{
+              backgroundColor: 'var(--bg-subtle)',
+              borderColor: 'var(--border-mid)',
+              color: 'var(--color-main-title)',
+            }}
+          >
+            <IconShield className="h-7 w-7" />
+          </div>
+          <h1 className="font-editorial text-2xl font-bold" style={{ color: 'var(--color-main-title)' }}>
+            {isEn ? 'Member Sign In Required' : '请先登录课题组账号'}
+          </h1>
+          <p className="mx-auto max-w-md text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+            {isEn
+              ? 'Guest mode allows online viewing only—uploads and downloads are restricted to approved lab members.'
+              : '当前为游客模式，仅支持在线查看归档内容，不能下载或新增上传。请使用审核通过的绑定邮箱登录后继续。'}
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <GlassButton asChild material="tinted" size="md">
+              <Link to={`${prefix}/auth?next=${encodeURIComponent(`${prefix}/submit`)}`}>
+                {isEn ? 'Sign In' : '去登录'}
+              </Link>
+            </GlassButton>
+            <GlassButton asChild size="md">
+              <Link to={`${prefix}/auth?tab=register`}>
+                {isEn ? 'Register Account' : '注册申请'}
+              </Link>
+            </GlassButton>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[920px] space-y-6 pt-3">
@@ -538,29 +585,19 @@ export function SubmitPage() {
           />
         </label>
 
-        {/* Passcode + Submit */}
+        {/* Authenticated member badge + Submit */}
         <div
-          className="flex flex-col gap-4 border-t pt-5 sm:flex-row sm:items-end sm:justify-between"
+          className="flex flex-col gap-4 border-t pt-5 sm:flex-row sm:items-center sm:justify-between"
           style={{ borderColor: 'var(--border-light)' }}
         >
-          <label className="block flex-1 space-y-1.5 sm:max-w-xs">
-            <span className="text-[13px] font-semibold" style={{ color: 'var(--color-main-title)' }}>
-              {isEn ? 'Group Passcode *' : '课题组提交口令 *'}
+          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--color-muted)' }}>
+            <IconCheck className="h-4 w-4" />
+            <span>
+              {isEn
+                ? `Signed in as ${user?.name} (${user?.email}) — no passcode required.`
+                : `已认证成员：${user?.name}（${user?.email}），免输口令直接提交。`}
             </span>
-            <input
-              type="password"
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              placeholder={isEn ? 'Enter passcode from admin' : '请输入管理员告知的口令'}
-              autoComplete="off"
-              className="h-10 w-full rounded-xl border px-3.5 text-sm outline-none transition-colors focus:border-[var(--color-h2)]"
-              style={{
-                backgroundColor: 'var(--bg-paper)',
-                borderColor: 'var(--border-mid)',
-                color: 'var(--color-text)',
-              }}
-            />
-          </label>
+          </div>
 
           <GlassButton
             type="submit"

@@ -27,11 +27,13 @@ import {
 } from '@/components/AcademicIcons';
 import { config } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
+import { useAuth } from '@/lib/auth';
 
 type NavKey = 'home' | 'reports' | 'members' | 'schedule' | 'publications' | 'resources' | 'submit';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { isEn, prefix, theme, toggleTheme, toggleLocale, setSearchOpen } = useApp();
+  const { user, isMember } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -129,6 +131,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </GlassBadge>
             )}
 
+            <GlassButton
+              asChild
+              size="sm"
+              material={isMember ? undefined : 'tinted'}
+              className="hidden sm:inline-flex"
+            >
+              <Link to={`${prefix}/auth`} className="no-underline">
+                {isMember && user
+                  ? user.name
+                  : isEn
+                    ? 'Sign In'
+                    : '登录 / 注册'}
+              </Link>
+            </GlassButton>
+
             <GlassButtonGroup size="md" aria-label={isEn ? 'Utilities' : '工具栏'}>
               <GlassButtonGroupItem
                 aria-label={isEn ? 'Search (⌘K)' : '搜索 (⌘K)'}
@@ -202,6 +219,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {item.label}
                 </button>
               ))}
+            </div>
+            <div className="mt-3 border-t pt-3" style={{ borderColor: 'var(--border-light)' }}>
+              <Link
+                to={`${prefix}/auth`}
+                onClick={() => setDrawerOpen(false)}
+                className="block rounded-lg border px-3 py-2 text-center text-sm font-semibold no-underline"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-mid)',
+                  color: 'var(--color-main-title)',
+                }}
+              >
+                {isMember && user
+                  ? `${user.name}（已登录）`
+                  : isEn
+                    ? 'Sign In / Register (Guest: View Only)'
+                    : '登录 / 注册（当前游客仅查看）'}
+              </Link>
             </div>
           </div>
         </div>

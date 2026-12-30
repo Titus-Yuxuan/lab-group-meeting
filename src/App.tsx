@@ -3,6 +3,7 @@ import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router
 import { GlassStyles, GlassSurfaceProvider } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { AppProvider } from '@/lib/app-context';
+import { AuthProvider } from '@/lib/auth';
 import { getBase, isOfflinePreview } from '@/lib/data';
 import { AppShell } from '@/components/AppShell';
 
@@ -12,6 +13,8 @@ import { ReportDetailPage } from '@/pages/ReportDetailPage';
 import { MembersPage } from '@/pages/MembersPage';
 import { MemberDetailPage } from '@/pages/MemberDetailPage';
 import { MemberJoinPage } from '@/pages/MemberJoinPage';
+import { AuthPage } from '@/pages/AuthPage';
+import { AdminPage } from '@/pages/AdminPage';
 import { SchedulePage } from '@/pages/SchedulePage';
 import { PublicationsPage } from '@/pages/PublicationsPage';
 import { ResourcesPage } from '@/pages/ResourcesPage';
@@ -40,6 +43,10 @@ function AppRoutes() {
         <Route path="/guide/templates" element={<Navigate to="/guide/" replace />} />
         <Route path="/submit" element={<SubmitPage />} />
         <Route path="/submit/" element={<SubmitPage />} />
+        <Route path="/auth" element={<AuthPage />} />
+        <Route path="/auth/" element={<AuthPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/admin/" element={<AdminPage />} />
 
         {/* English Mirror */}
         <Route path="/en" element={<HomePage />} />
@@ -60,6 +67,10 @@ function AppRoutes() {
         <Route path="/en/guide/templates" element={<Navigate to="/en/guide/" replace />} />
         <Route path="/en/submit" element={<SubmitPage />} />
         <Route path="/en/submit/" element={<SubmitPage />} />
+        <Route path="/en/auth" element={<AuthPage />} />
+        <Route path="/en/auth/" element={<AuthPage />} />
+        <Route path="/en/admin" element={<AdminPage />} />
+        <Route path="/en/admin/" element={<AdminPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
@@ -70,8 +81,10 @@ function AppRoutes() {
 export default function App() {
   const inner = (
     <AppProvider>
-      <AppRoutes />
-      <GlassToaster side="top" align="end" />
+      <AuthProvider>
+        <AppRoutes />
+        <GlassToaster side="top" align="end" />
+      </AuthProvider>
     </AppProvider>
   );
 

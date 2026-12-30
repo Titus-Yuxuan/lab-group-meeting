@@ -52,8 +52,8 @@ export function MembersPage() {
           material="tinted"
           icon={<IconScholars className="h-3.5 w-3.5" />}
         >
-          <Link to={`${prefix}/members/join`}>
-            {isEn ? 'Apply to Join' : '申请加入成员'}
+          <Link to={`${prefix}/auth?tab=register`}>
+            {isEn ? 'Apply to Join' : '注册申请加入'}
           </Link>
         </GlassButton>
       </header>

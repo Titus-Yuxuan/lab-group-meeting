@@ -1,17 +1,22 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { GlassButton } from '@/components/liquid-glass';
-import { IconDownload, IconExternal, IconFile } from '@/components/AcademicIcons';
+import { IconDownload, IconExternal, IconFile, IconShield } from '@/components/AcademicIcons';
 import { withBase, type ReportFile } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
+import { useAuth } from '@/lib/auth';
 
 export function FilePreviewer({ file }: { file: ReportFile }) {
-  const { isEn } = useApp();
+  const { isEn, prefix } = useApp();
+  const { isMember } = useAuth();
 
   const downloadUrl = withBase(file.downloadUrl);
   const previewUrl = file.previewUrl ? withBase(file.previewUrl) : null;
   const iframeUrl =
     previewUrl && (file.previewKind === 'pdf' || file.previewKind === 'office-pdf')
-      ? `${previewUrl}#navpanes=0&view=FitH`
+      ? isMember
+        ? `${previewUrl}#navpanes=0&view=FitH`
+        : `${previewUrl}#toolbar=0&navpanes=0&view=FitH`
       : previewUrl || undefined;
 
   return (
@@ -35,27 +40,37 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {previewUrl &&
-            (file.previewKind === 'pdf' ||
-              file.previewKind === 'office-pdf' ||
-              file.previewKind === 'html') && (
-              <GlassButton asChild size="sm" icon={<IconExternal className="h-3.5 w-3.5" />}>
-                <a href={previewUrl} target="_blank" rel="noopener noreferrer">
-                  {isEn ? 'Open Fullscreen' : '新窗口全屏'}
+          {isMember ? (
+            <>
+              {previewUrl &&
+                (file.previewKind === 'pdf' ||
+                  file.previewKind === 'office-pdf' ||
+                  file.previewKind === 'html') && (
+                  <GlassButton asChild size="sm" icon={<IconExternal className="h-3.5 w-3.5" />}>
+                    <a href={previewUrl} target="_blank" rel="noopener noreferrer">
+                      {isEn ? 'Open Fullscreen' : '新窗口全屏'}
+                    </a>
+                  </GlassButton>
+                )}
+              <GlassButton
+                asChild
+                size="sm"
+                material="tinted"
+                className="bg-[#1E3246] text-[#FCF9F2]"
+                icon={<IconDownload className="h-3.5 w-3.5" />}
+              >
+                <a href={downloadUrl} download={file.name}>
+                  {isEn ? 'Download Original' : '下载原文件'}
                 </a>
               </GlassButton>
-            )}
-          <GlassButton
-            asChild
-            size="sm"
-            material="tinted"
-            className="bg-[#1E3246] text-[#FCF9F2]"
-            icon={<IconDownload className="h-3.5 w-3.5" />}
-          >
-            <a href={downloadUrl} download={file.name}>
-              {isEn ? 'Download Original' : '下载原文件'}
-            </a>
-          </GlassButton>
+            </>
+          ) : (
+            <GlassButton asChild size="sm" icon={<IconShield className="h-3.5 w-3.5" />}>
+              <Link to={`${prefix}/auth`}>
+                {isEn ? 'Sign In to Download' : '登录后可下载'}
+              </Link>
+            </GlassButton>
+          )}
         </div>
       </div>
 
@@ -84,26 +99,41 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
               style={{ borderColor: 'var(--border-light)' }}
             />
           </div>
-          <div
-            className="border-t px-5 py-2.5 text-xs"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              borderColor: 'var(--border-light)',
-              color: 'var(--color-muted)',
-            }}
-          >
-            {isEn ? 'Inline preview unavailable? ' : '若浏览器无法内嵌预览，请'}
-            <a
-              href={previewUrl || undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold underline underline-offset-2"
-              style={{ color: 'var(--color-fact)' }}
+          {isMember ? (
+            <div
+              className="border-t px-5 py-2.5 text-xs"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-light)',
+                color: 'var(--color-muted)',
+              }}
             >
-              {isEn ? 'open in a new tab' : '点击新窗口打开'}
-            </a>
-            {isEn ? ' or download the file.' : '或直接下载原文件。'}
-          </div>
+              {isEn ? 'Inline preview unavailable? ' : '若浏览器无法内嵌预览，请'}
+              <a
+                href={previewUrl || undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold underline underline-offset-2"
+                style={{ color: 'var(--color-fact)' }}
+              >
+                {isEn ? 'open in a new tab' : '点击新窗口打开'}
+              </a>
+              {isEn ? ' or download the file.' : '或直接下载原文件。'}
+            </div>
+          ) : (
+            <div
+              className="border-t px-5 py-2.5 text-xs"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-light)',
+                color: 'var(--color-muted)',
+              }}
+            >
+              {isEn
+                ? 'Guest mode allows online viewing only. Sign in to download original files.'
+                : '当前为游客模式，仅支持在线查看；下载原文件请先登录已通过审核的课题组账号。'}
+            </div>
+          )}
         </div>
       )}
 
@@ -187,16 +217,24 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
                 ? 'Please download the original file to inspect it locally.'
                 : '请点击下方按钮下载原文件后使用本地软件打开。'}
           </p>
-          <GlassButton
-            asChild
-            material="tinted"
-            className="bg-[#1E3246] text-[#FCF9F2]"
-            icon={<IconDownload className="h-4 w-4" />}
-          >
-            <a href={downloadUrl} download={file.name}>
-              {isEn ? `Download ${file.name}` : `下载 ${file.name}`}
-            </a>
-          </GlassButton>
+          {isMember ? (
+            <GlassButton
+              asChild
+              material="tinted"
+              className="bg-[#1E3246] text-[#FCF9F2]"
+              icon={<IconDownload className="h-4 w-4" />}
+            >
+              <a href={downloadUrl} download={file.name}>
+                {isEn ? `Download ${file.name}` : `下载 ${file.name}`}
+              </a>
+            </GlassButton>
+          ) : (
+            <GlassButton asChild icon={<IconShield className="h-4 w-4" />}>
+              <Link to={`${prefix}/auth`}>
+                {isEn ? 'Sign In to Download' : '登录后下载原文件'}
+              </Link>
+            </GlassButton>
+          )}
         </div>
       )}
     </div>

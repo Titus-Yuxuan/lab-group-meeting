@@ -1,0 +1,252 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { config } from '@/lib/data';
+
+export interface AuthUser {
+  id: string;
+  student_id: string;
+  email: string;
+  name: string;
+  name_en: string;
+  role: string;
+  is_admin: boolean;
+  year: string;
+  focus: string;
+  homepage: string;
+  bio: string;
+  status: 'pending' | 'approved' | 'rejected' | 'disabled';
+  member_id: string;
+  created_at: string;
+  reviewed_at: string;
+  review_note: string;
+}
+
+interface AuthContextValue {
+  apiBase: string;
+  loading: boolean;
+  user: AuthUser | null;
+  token: string;
+  isMember: boolean;
+  isGuest: boolean;
+  isAdmin: boolean;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  register: (payload: {
+    name: string;
+    student_id: string;
+    email: string;
+    password: string;
+    name_en?: string;
+    role: string;
+    year?: string;
+    focus?: string;
+    homepage?: string;
+    bio?: string;
+  }) => Promise<{ ok: boolean; field?: string; message?: string; error?: string }>;
+  logout: () => Promise<void>;
+  enterGuestMode: () => void;
+  authHeaders: () => Record<string, string>;
+}
+
+const TOKEN_KEY = 'lab-auth-token';
+const GUEST_KEY = 'lab-guest-mode';
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const apiBase = (config.submission?.endpoint || '').trim().replace(/\/+$/, '');
+  const [token, setToken] = useState<string>(() => {
+    try {
+      return localStorage.getItem(TOKEN_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState<boolean>(() => Boolean(token && apiBase));
+  const [guestFlag, setGuestFlag] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(GUEST_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (!token || !apiBase) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    fetch(`${apiBase}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('unauthorized');
+        const data = (await res.json()) as { ok: boolean; user?: AuthUser };
+        if (!cancelled && data.ok && data.user) {
+          setUser(data.user);
+        } else if (!cancelled) {
+          setUser(null);
+          setToken('');
+          try {
+            localStorage.removeItem(TOKEN_KEY);
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUser(null);
+          setToken('');
+          try {
+            localStorage.removeItem(TOKEN_KEY);
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, apiBase]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      if (!apiBase) return { ok: false, error: '在线认证服务尚未配置。' };
+      try {
+        const res = await fetch(`${apiBase}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          token?: string;
+          user?: AuthUser;
+          error?: string;
+        };
+        if (!res.ok || !data.ok || !data.token || !data.user) {
+          return { ok: false, error: data.error || '登录失败，请检查邮箱与密码。' };
+        }
+        try {
+          localStorage.setItem(TOKEN_KEY, data.token);
+          localStorage.removeItem(GUEST_KEY);
+        } catch {
+          // ignore
+        }
+        setGuestFlag(false);
+        setToken(data.token);
+        setUser(data.user);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: '网络连接失败，请稍后重试。' };
+      }
+    },
+    [apiBase],
+  );
+
+  const register = useCallback(
+    async (payload: {
+      name: string;
+      student_id: string;
+      email: string;
+      password: string;
+      name_en?: string;
+      role: string;
+      year?: string;
+      focus?: string;
+      homepage?: string;
+      bio?: string;
+    }) => {
+      if (!apiBase) return { ok: false, error: '在线认证服务尚未配置。' };
+      try {
+        const res = await fetch(`${apiBase}/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          field?: string;
+          message?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.ok) {
+          return {
+            ok: false,
+            field: data.field,
+            error: data.error || '注册申请提交失败，请稍后重试。',
+          };
+        }
+        return { ok: true, message: data.message };
+      } catch {
+        return { ok: false, error: '网络连接失败，请稍后重试。' };
+      }
+    },
+    [apiBase],
+  );
+
+  const logout = useCallback(async () => {
+    if (token && apiBase) {
+      fetch(`${apiBase}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+    setToken('');
+    setUser(null);
+  }, [token, apiBase]);
+
+  const enterGuestMode = useCallback(() => {
+    try {
+      localStorage.setItem(GUEST_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setGuestFlag(true);
+  }, []);
+
+  const authHeaders = useCallback((): Record<string, string> => {
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }, [token]);
+
+  const isMember = Boolean(user && user.status === 'approved');
+  const isGuest = !isMember && (guestFlag || !loading);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        apiBase,
+        loading,
+        user,
+        token,
+        isMember,
+        isGuest,
+        isAdmin: Boolean(user && user.is_admin),
+        login,
+        register,
+        logout,
+        enterGuestMode,
+        authHeaders,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
