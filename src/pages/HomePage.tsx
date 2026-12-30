@@ -27,8 +27,6 @@ export function HomePage() {
   const { schedules: schedule, publications } = useLiveContent();
 
   const recent = reportSummaries.slice(0, 5);
-  const featured = recent[0] || null;
-  const secondary = recent.slice(1);
   const upcoming = schedule
     .filter((s) => s.status === 'upcoming')
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -287,88 +285,43 @@ export function HomePage() {
           </Link>
         </div>
 
-        {featured ? (
-          <div className="space-y-4">
-            <Link to={`${prefix}/reports/${featured.slug}`} className="block no-underline">
-              <div className="paper-sheet paper-card-hover p-7 sm:p-8">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="acad-badge acad-badge-ochre">
-                      {isEn ? 'Latest Issue' : '最新一期'}
+        {recent.length > 0 ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {recent.map((r, idx) => (
+              <Link key={r.slug} to={`${prefix}/reports/${r.slug}`} className="block no-underline">
+                <div className="paper-card paper-card-hover flex h-full flex-col p-6">
+                  <div className="mb-2 flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono">{r.date}</span>
+                      {idx === 0 && (
+                        <span className="acad-badge acad-badge-ochre text-[10.5px]">
+                          {isEn ? 'Latest' : '最新一期'}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-semibold" style={{ color: 'var(--color-text)' }}>
+                      {isEn ? r.speaker_en : r.speaker}
                     </span>
-                    {featured.formats.map((f) => (
+                  </div>
+                  <h4 className="font-editorial mb-2 text-[17px] font-bold leading-snug" style={{ color: 'var(--color-h1)' }}>
+                    {isEn ? r.title_en : r.title}
+                  </h4>
+                  {(r.summary || r.summary_en) && (
+                    <p className="mb-4 line-clamp-3 flex-1 text-[13.5px] leading-[1.65]" style={{ color: 'var(--color-muted)' }}>
+                      {isEn ? r.summary_en : r.summary}
+                    </p>
+                  )}
+                  <div className="mt-auto flex flex-wrap gap-1.5">
+                    {r.formats.map((f) => (
                       <span key={f} className="acad-badge acad-badge-navy font-mono">{f}</span>
                     ))}
-                  </div>
-                  <span className="font-mono text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {featured.date}
-                  </span>
-                </div>
-
-                <h3 className="font-editorial mb-2.5 text-[22px] font-bold leading-snug" style={{ color: 'var(--color-main-title)' }}>
-                  {isEn ? featured.title_en : featured.title}
-                </h3>
-                {(featured.summary || featured.summary_en) && (
-                  <p className="font-editorial mb-5 max-w-[780px] text-[15px] leading-[1.75]" style={{ color: 'var(--color-text)' }}>
-                    {isEn ? featured.summary_en : featured.summary}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-[#FCF9F2]"
-                      style={{ backgroundColor: 'var(--color-main-title)' }}
-                    >
-                      {(isEn ? featured.speaker_en : featured.speaker).slice(0, 1)}
-                    </span>
-                    <span className="text-[13.5px] font-semibold" style={{ color: 'var(--color-text)' }}>
-                      {isEn ? featured.speaker_en : featured.speaker}
-                    </span>
-                    {featured.tags.map((t) => (
+                    {r.tags.slice(0, 2).map((t) => (
                       <span key={t} className="acad-badge">{t}</span>
                     ))}
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[13.5px] font-semibold" style={{ color: 'var(--color-h2)' }}>
-                    {isEn ? 'Open Preview' : '打开预览'}
-                    <IconArrowRight className="h-4 w-4" />
-                  </span>
                 </div>
-              </div>
-            </Link>
-
-            {secondary.length > 0 && (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {secondary.map((r) => (
-                  <Link key={r.slug} to={`${prefix}/reports/${r.slug}`} className="block no-underline">
-                    <div className="paper-card paper-card-hover flex h-full flex-col p-6">
-                      <div className="mb-2 flex items-center justify-between text-xs" style={{ color: 'var(--color-muted)' }}>
-                        <span className="font-mono">{r.date}</span>
-                        <span className="font-semibold" style={{ color: 'var(--color-text)' }}>
-                          {isEn ? r.speaker_en : r.speaker}
-                        </span>
-                      </div>
-                      <h4 className="font-editorial mb-2 text-[17px] font-bold leading-snug" style={{ color: 'var(--color-h1)' }}>
-                        {isEn ? r.title_en : r.title}
-                      </h4>
-                      {(r.summary || r.summary_en) && (
-                        <p className="mb-4 flex-1 text-[13.5px] leading-[1.65]" style={{ color: 'var(--color-muted)' }}>
-                          {isEn ? r.summary_en : r.summary}
-                        </p>
-                      )}
-                      <div className="flex flex-wrap gap-1.5">
-                        {r.formats.map((f) => (
-                          <span key={f} className="acad-badge acad-badge-navy font-mono">{f}</span>
-                        ))}
-                        {r.tags.slice(0, 2).map((t) => (
-                          <span key={t} className="acad-badge">{t}</span>
-                        ))}
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
+              </Link>
+            ))}
           </div>
         ) : (
           <div className="paper-card p-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
