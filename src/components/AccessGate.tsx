@@ -45,7 +45,7 @@ export function AccessGate({
           <p className="mx-auto max-w-md text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
             {isEn
               ? 'Guests may browse the Members directory and Publications list only. Please sign in with an approved account to access reports, schedules, resources, and other content.'
-              : '游客仅允许查看「课题组成员列表」和「科研成果列表」。查看首页详情、汇报归档、日程、资源及上传内容请先登录已通过审核的账号。'}
+              : '游客仅允许查看首页公开信息、「课题组成员列表」和「科研成果列表」。查看汇报归档、日程、资源及上传内容请先登录已通过审核的账号。'}
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <GlassButton

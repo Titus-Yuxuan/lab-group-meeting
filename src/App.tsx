@@ -26,7 +26,7 @@ function AppRoutes() {
     <AppShell>
       <Routes>
         {/* Chinese (Default) */}
-        <Route path="/" element={<AccessGate mode="login"><HomePage /></AccessGate>} />
+        <Route path="/" element={<HomePage />} />
         <Route path="/reports" element={<AccessGate mode="login"><ReportsPage /></AccessGate>} />
         <Route path="/reports/" element={<AccessGate mode="login"><ReportsPage /></AccessGate>} />
         <Route path="/reports/:slug" element={<AccessGate mode="login"><ReportDetailPage /></AccessGate>} />
@@ -49,8 +49,8 @@ function AppRoutes() {
         <Route path="/admin/" element={<AdminPage />} />
 
         {/* English Mirror */}
-        <Route path="/en" element={<AccessGate mode="login"><HomePage /></AccessGate>} />
-        <Route path="/en/" element={<AccessGate mode="login"><HomePage /></AccessGate>} />
+        <Route path="/en" element={<HomePage />} />
+        <Route path="/en/" element={<HomePage />} />
         <Route path="/en/reports" element={<AccessGate mode="login"><ReportsPage /></AccessGate>} />
         <Route path="/en/reports/" element={<AccessGate mode="login"><ReportsPage /></AccessGate>} />
         <Route path="/en/reports/:slug" element={<AccessGate mode="login"><ReportDetailPage /></AccessGate>} />

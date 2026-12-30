@@ -16,11 +16,13 @@ import {
 } from '@/components/AcademicIcons';
 import { config, members, publications, reportSummaries, schedule } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
+import { useAuth } from '@/lib/auth';
 
 const EN_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 export function HomePage() {
   const { isEn, prefix } = useApp();
+  const { canViewFull, canUpload } = useAuth();
 
   const recent = reportSummaries.slice(0, 5);
   const featured = recent[0] || null;
@@ -38,11 +40,12 @@ export function HomePage() {
 
   const stats = [
     {
-      value: reportSummaries.length,
-      label: isEn ? 'Archived Reports' : '已归档汇报',
-      icon: <IconArchive className="h-4 w-4" />,
-      to: `${prefix}/reports/`,
-      accent: 'var(--color-h1)',
+      value: publications.length,
+      label: isEn ? 'Publications' : '科研成果',
+      icon: <IconJournal className="h-4 w-4" />,
+      to: `${prefix}/publications`,
+      accent: 'var(--color-author)',
+      public: true,
     },
     {
       value: members.length,
@@ -50,13 +53,15 @@ export function HomePage() {
       icon: <IconScholars className="h-4 w-4" />,
       to: `${prefix}/members/`,
       accent: 'var(--color-accent)',
+      public: true,
     },
     {
-      value: publications.length,
-      label: isEn ? 'Publications' : '科研成果',
-      icon: <IconJournal className="h-4 w-4" />,
-      to: `${prefix}/publications`,
-      accent: 'var(--color-author)',
+      value: reportSummaries.length,
+      label: isEn ? 'Archived Reports' : '已归档汇报',
+      icon: <IconArchive className="h-4 w-4" />,
+      to: `${prefix}/reports/`,
+      accent: 'var(--color-h1)',
+      public: false,
     },
     {
       value: upcoming.length,
@@ -64,8 +69,11 @@ export function HomePage() {
       icon: <IconCalendar className="h-4 w-4" />,
       to: `${prefix}/schedule`,
       accent: 'var(--color-innov)',
+      public: false,
     },
   ];
+
+  const visibleStats = canViewFull ? stats : stats.filter((s) => s.public);
 
   const fmtDate = (d: string) => {
     const [, m, day] = d.split('-');
@@ -100,62 +108,103 @@ export function HomePage() {
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
-            <GlassButton
-              asChild
-              size="lg"
-              material="tinted"
-              className="bg-[#1E3246] text-[#FCF9F2]"
-              icon={<IconArrowRight className="h-4 w-4" />}
-              iconPosition="end"
-            >
-              <Link to={`${prefix}/reports/`}>
-                {isEn ? 'Browse Reports' : '浏览组会汇报'}
-              </Link>
-            </GlassButton>
-            <GlassButton asChild size="lg" icon={<IconUpload className="h-4 w-4" />}>
-              <Link to={`${prefix}/submit`}>
-                {isEn ? 'Submit Report' : '提交汇报'}
-              </Link>
-            </GlassButton>
-            <GlassButton asChild size="lg" icon={<IconScholars className="h-4 w-4" />}>
-              <Link to={`${prefix}/members/`}>
-                {isEn ? 'Members' : '成员档案'}
-              </Link>
-            </GlassButton>
+            {canViewFull ? (
+              <>
+                <GlassButton
+                  asChild
+                  size="lg"
+                  material="tinted"
+                  className="bg-[#1E3246] text-[#FCF9F2]"
+                  icon={<IconArrowRight className="h-4 w-4" />}
+                  iconPosition="end"
+                >
+                  <Link to={`${prefix}/reports/`}>
+                    {isEn ? 'Browse Reports' : '浏览组会汇报'}
+                  </Link>
+                </GlassButton>
+                {canUpload && (
+                  <GlassButton asChild size="lg" icon={<IconUpload className="h-4 w-4" />}>
+                    <Link to={`${prefix}/submit`}>
+                      {isEn ? 'Submit Report' : '提交汇报'}
+                    </Link>
+                  </GlassButton>
+                )}
+                <GlassButton asChild size="lg" icon={<IconScholars className="h-4 w-4" />}>
+                  <Link to={`${prefix}/members/`}>
+                    {isEn ? 'Members' : '成员档案'}
+                  </Link>
+                </GlassButton>
+              </>
+            ) : (
+              <>
+                <GlassButton
+                  asChild
+                  size="lg"
+                  material="tinted"
+                  className="bg-[#1E3246] text-[#FCF9F2]"
+                  icon={<IconShield className="h-4 w-4" />}
+                >
+                  <Link to={`${prefix}/auth`}>
+                    {isEn ? 'Sign In / Register' : '登录 / 注册'}
+                  </Link>
+                </GlassButton>
+                <GlassButton asChild size="lg" icon={<IconJournal className="h-4 w-4" />}>
+                  <Link to={`${prefix}/publications`}>
+                    {isEn ? 'Publications' : '科研成果'}
+                  </Link>
+                </GlassButton>
+                <GlassButton asChild size="lg" icon={<IconScholars className="h-4 w-4" />}>
+                  <Link to={`${prefix}/members/`}>
+                    {isEn ? 'Members' : '课题组成员'}
+                  </Link>
+                </GlassButton>
+              </>
+            )}
           </div>
         </div>
 
-        {/* 2×2 True WebGL2 Liquid Glass Stat Cards over painted silk ribbons */}
-        <div className="grid grid-cols-2 gap-4">
-          {stats.map((s) => (
-            <Link key={s.label} to={s.to} className="no-underline block">
+        {/* Stat Cards: 2×2 for logged-in users; 2 full-width vertical cards for guests */}
+        <div className={canViewFull ? 'grid grid-cols-2 gap-4' : 'flex flex-col gap-4'}>
+          {visibleStats.map((s) => (
+            <Link key={s.label} to={s.to} className="no-underline block flex-1">
               <GlassCard
                 surface="frosted"
                 tintAmount="tinted"
-                className="h-full transition-transform duration-300 hover:-translate-y-0.5"
+                className="h-full w-full transition-transform duration-300 hover:-translate-y-0.5"
               >
-                <div className="flex h-full flex-col justify-between p-5 sm:p-6">
-                  <div
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border"
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      borderColor: 'var(--border-mid)',
-                      color: s.accent,
-                    }}
-                  >
-                    {s.icon}
-                  </div>
-                  <div className="mt-5">
+                <div
+                  className={
+                    canViewFull
+                      ? 'flex h-full flex-col justify-between p-5 sm:p-6'
+                      : 'flex h-full items-center justify-between gap-4 p-6 sm:px-8'
+                  }
+                >
+                  <div className={canViewFull ? 'flex flex-col justify-between h-full' : 'flex items-center gap-4'}>
                     <div
-                      className="font-editorial text-[34px] font-bold leading-none tabular-nums"
-                      style={{ color: 'var(--color-main-title)' }}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        borderColor: 'var(--border-mid)',
+                        color: s.accent,
+                      }}
                     >
-                      {s.value}
+                      {s.icon}
                     </div>
-                    <div className="mt-1.5 text-[13px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                      {s.label}
+                    <div className={canViewFull ? 'mt-5' : ''}>
+                      <div
+                        className="font-editorial text-[34px] font-bold leading-none tabular-nums"
+                        style={{ color: 'var(--color-main-title)' }}
+                      >
+                        {s.value}
+                      </div>
+                      <div className="mt-1.5 text-[13px] font-medium" style={{ color: 'var(--color-muted)' }}>
+                        {s.label}
+                      </div>
                     </div>
                   </div>
+                  {!canViewFull && (
+                    <IconArrowRight className="h-5 w-5 shrink-0" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
+                  )}
                 </div>
               </GlassCard>
             </Link>
@@ -213,7 +262,9 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Latest Reports Spotlight */}
+      {/* Latest Reports Spotlight (Logged-in only) */}
+      {canViewFull ? (
+      <>
       <section>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b pb-3" style={{ borderColor: 'var(--border-light)' }}>
           <div>
@@ -411,6 +462,67 @@ export function HomePage() {
           )}
         </div>
       </section>
+      </>
+      ) : (
+      <section className="space-y-6">
+        <div className="paper-sheet flex flex-col items-center gap-4 p-8 text-center sm:p-10">
+          <div
+            className="flex h-12 w-12 items-center justify-center rounded-2xl border"
+            style={{
+              backgroundColor: 'var(--bg-subtle)',
+              borderColor: 'var(--border-mid)',
+              color: 'var(--color-main-title)',
+            }}
+          >
+            <IconShield className="h-6 w-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-editorial text-xl font-bold" style={{ color: 'var(--color-main-title)' }}>
+              {isEn ? 'Internal Reports & Schedule' : '内部组会汇报与近期安排'}
+            </h2>
+            <p className="mx-auto max-w-md text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+              {isEn
+                ? 'Sign in with an approved account to view meeting reports, slides, schedules, and internal resources.'
+                : '登录已通过审核的账号后，即可查看最新组会汇报、幻灯片、近期日程与内部资源。'}
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3 pt-1">
+            <GlassButton
+              asChild
+              size="md"
+              material="tinted"
+              className="bg-[#1E3246] text-[#FCF9F2]"
+            >
+              <Link to={`${prefix}/auth`}>
+                {isEn ? 'Sign In' : '去登录'}
+              </Link>
+            </GlassButton>
+            <GlassButton asChild size="md">
+              <Link to={`${prefix}/auth?tab=register`}>
+                {isEn ? 'Register' : '注册申请'}
+              </Link>
+            </GlassButton>
+          </div>
+        </div>
+
+        {/* Public Contact Ribbon (location + email only) */}
+        <div
+          className="paper-card flex flex-wrap items-center justify-center gap-x-8 gap-y-2.5 px-6 py-4 text-[13px]"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          <span className="inline-flex items-center gap-2">
+            <IconPin className="h-4 w-4" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
+            {isEn ? config.contact.location.en : config.contact.location.zh}
+          </span>
+          {config.contact?.email && (
+            <span className="inline-flex items-center gap-2">
+              <IconMail className="h-4 w-4" style={{ color: 'var(--color-accent)' } as React.CSSProperties} />
+              {config.contact.email}
+            </span>
+          )}
+        </div>
+      </section>
+      )}
     </div>
   );
 }
