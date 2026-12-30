@@ -35,11 +35,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install LibreOffice & CJK fonts (for PPTX/DOCX PDF preview)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-impress libreoffice-writer fonts-noto-cjk fonts-wqy-zenhei
-
       - name: Compute Office files cache key
         id: office-key
         run: |
@@ -47,12 +42,20 @@ jobs:
           echo "hash=${KEY:-empty}" >> "$GITHUB_OUTPUT"
 
       - name: Restore Office PDF preview cache
+        id: office-cache
         uses: actions/cache@v4
         with:
           path: docs/public/_previews
           key: office-previews-${{ steps.office-key.outputs.hash }}
           restore-keys: |
             office-previews-
+
+      - name: Install LibreOffice & CJK fonts (for PPTX/DOCX PDF preview)
+        if: steps.office-cache.outputs.cache-hit != 'true' && steps.office-key.outputs.hash != 'empty'
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress libreoffice-writer fonts-noto-cjk fonts-wqy-zenhei
 
       - name: Convert Office files, build index & React site
         run: npm run build
