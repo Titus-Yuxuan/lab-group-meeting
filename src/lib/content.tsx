@@ -1,6 +1,30 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { config, type PublicationItem, type ScheduleItem } from '@/lib/data';
 
+export function computeScheduleStatus(date: string, time?: string): 'upcoming' | 'completed' {
+  // Always evaluate against Beijing Time (UTC+8)
+  const cst = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const today = `${cst.getUTCFullYear()}-${String(cst.getUTCMonth() + 1).padStart(2, '0')}-${String(cst.getUTCDate()).padStart(2, '0')}`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'upcoming';
+  if (date < today) return 'completed';
+  if (date > today) return 'upcoming';
+  const range = String(time || '').match(/(\d{1,2})[:：](\d{2})\s*[-–—~～至到]\s*(\d{1,2})[:：](\d{2})/);
+  if (range) {
+    const endH = Number(range[3]);
+    const endM = Number(range[4]);
+    if (Number.isFinite(endH) && Number.isFinite(endM) && endH <= 24 && endM < 60) {
+      const nowMin = cst.getUTCHours() * 60 + cst.getUTCMinutes();
+      return nowMin >= endH * 60 + endM ? 'completed' : 'upcoming';
+    }
+  }
+  return 'upcoming';
+}
+
+export function todayBeijingStr(): string {
+  const cst = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  return `${cst.getUTCFullYear()}-${String(cst.getUTCMonth() + 1).padStart(2, '0')}-${String(cst.getUTCDate()).padStart(2, '0')}`;
+}
+
 export interface LiveResourceItem {
   id: string;
   category: string;
@@ -51,7 +75,12 @@ export function LiveContentProvider({ children }: { children: React.ReactNode })
     const res = await fetch(`${apiBase}/public/schedules`, { cache: 'no-store' });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; schedules?: ScheduleItem[] };
     if (res.ok && data.ok && Array.isArray(data.schedules)) {
-      setSchedules(data.schedules);
+      setSchedules(
+        data.schedules.map((s) => ({
+          ...s,
+          status: computeScheduleStatus(s.date, s.time),
+        })),
+      );
     }
   }, [apiBase]);
 

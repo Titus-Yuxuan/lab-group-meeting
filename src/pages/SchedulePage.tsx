@@ -8,7 +8,7 @@ import { IconArrowRight, IconUpload, IconX } from '@/components/AcademicIcons';
 import { reportSummaries, type ScheduleItem } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
-import { useLiveContent, type LiveScheduleItem } from '@/lib/content';
+import { computeScheduleStatus, todayBeijingStr, useLiveContent, type LiveScheduleItem } from '@/lib/content';
 import { useLiveMembers } from '@/lib/members';
 
 interface ScheduleForm {
@@ -20,13 +20,12 @@ interface ScheduleForm {
   speakerIds: string[];
   extraSpeakers: string;
   type: 'paper' | 'progress' | 'demo' | 'guest';
-  status: 'upcoming' | 'completed';
   reportSlug: string;
   notes: string;
 }
 
 const emptyForm = (): ScheduleForm => ({
-  date: new Date().toISOString().slice(0, 10),
+  date: todayBeijingStr(),
   time: '14:00 - 15:30',
   location: '',
   title: '',
@@ -34,7 +33,6 @@ const emptyForm = (): ScheduleForm => ({
   speakerIds: [],
   extraSpeakers: '',
   type: 'progress',
-  status: 'upcoming',
   reportSlug: '',
   notes: '',
 });
@@ -179,7 +177,6 @@ export function SchedulePage() {
       speakerIds: matchedIds,
       extraSpeakers: extras.join('，'),
       type: (['paper', 'progress', 'demo', 'guest'].includes(item.type) ? item.type : 'progress') as ScheduleForm['type'],
-      status: item.status === 'completed' ? 'completed' : 'upcoming',
       reportSlug: item.reportSlug || '',
       notes: item.notes,
     });
@@ -228,7 +225,6 @@ export function SchedulePage() {
       speakers_en,
       speakerIds: form.speakerIds,
       type: form.type,
-      status: form.status,
       reportSlug: form.reportSlug,
       notes: form.notes,
     };
@@ -594,15 +590,22 @@ export function SchedulePage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>状态</label>
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => setForm((s) => ({ ...s, status: 'upcoming' }))} className={`acad-badge cursor-pointer border ${form.status === 'upcoming' ? 'active' : ''}`}>
-                    即将举行
-                  </button>
-                  <button type="button" onClick={() => setForm((s) => ({ ...s, status: 'completed' }))} className={`acad-badge cursor-pointer border ${form.status === 'completed' ? 'active' : ''}`}>
-                    已结束
-                  </button>
-                </div>
+                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>
+                  状态（按日期自动生成）
+                </label>
+                {(() => {
+                  const autoStatus = computeScheduleStatus(form.date, form.time);
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <span className={`acad-badge ${autoStatus === 'upcoming' ? 'acad-badge-moss' : ''}`}>
+                        {autoStatus === 'upcoming' ? '即将举行' : '已结束'}
+                      </span>
+                      <span className="text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
+                        依日期与时间段自动判定（北京时间）
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 

@@ -859,6 +859,25 @@ async function handleAdminDeleteUser(request: Request, env: Env, origin: string 
 
 /* ==================== D1 Content CRUD (Ownership + Admin) ==================== */
 
+function computeScheduleStatus(date: string, time?: string): 'upcoming' | 'completed' {
+  // Always evaluate against Beijing Time (UTC+8)
+  const cst = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const today = `${cst.getUTCFullYear()}-${String(cst.getUTCMonth() + 1).padStart(2, '0')}-${String(cst.getUTCDate()).padStart(2, '0')}`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'upcoming';
+  if (date < today) return 'completed';
+  if (date > today) return 'upcoming';
+  const range = String(time || '').match(/(\d{1,2})[:：](\d{2})\s*[-–—~～至到]\s*(\d{1,2})[:：](\d{2})/);
+  if (range) {
+    const endH = Number(range[3]);
+    const endM = Number(range[4]);
+    if (Number.isFinite(endH) && Number.isFinite(endM) && endH <= 24 && endM < 60) {
+      const nowMin = cst.getUTCHours() * 60 + cst.getUTCMinutes();
+      return nowMin >= endH * 60 + endM ? 'completed' : 'upcoming';
+    }
+  }
+  return 'upcoming';
+}
+
 function toPublicSchedule(r: ScheduleRow) {
   const sp = splitList(r.speakers, 10);
   const spEn = splitList(r.speakers_en, 10);
@@ -875,7 +894,7 @@ function toPublicSchedule(r: ScheduleRow) {
     speakers_en: spEn.length ? spEn : sp,
     speakerIds: spIds,
     type: r.type || 'progress',
-    status: r.status || 'upcoming',
+    status: computeScheduleStatus(r.date, r.time),
     reportSlug: r.report_slug || '',
     notes: r.notes || '',
     notes_en: r.notes_en || r.notes || '',
@@ -915,7 +934,7 @@ async function handleCreateSchedule(request: Request, env: Env, origin: string |
     ? ((body.speakerIds ?? body.speaker_ids) as unknown[]).map((s) => String(s).trim()).filter(Boolean).slice(0, 20).join('，')
     : splitList(String(body.speakerIds ?? body.speaker_ids ?? ''), 20).join('，');
   const type = ['paper', 'progress', 'demo', 'guest'].includes(String(body.type || '')) ? String(body.type) : 'progress';
-  const status = String(body.status || '') === 'completed' ? 'completed' : 'upcoming';
+  const status = computeScheduleStatus(date, time);
   const reportSlug = String(body.reportSlug || body.report_slug || '').trim().slice(0, 80);
   const notes = String(body.notes || '').trim().slice(0, 500);
   const notesEn = String(body.notes_en || '').trim().slice(0, 500);
@@ -962,7 +981,7 @@ async function handleUpdateSchedule(request: Request, env: Env, origin: string |
       : splitList(String(body.speakerIds ?? body.speaker_ids ?? ''), 20).join('，')
     : (existing.speaker_ids || '');
   const type = body.type !== undefined && ['paper', 'progress', 'demo', 'guest'].includes(String(body.type)) ? String(body.type) : existing.type;
-  const status = body.status !== undefined && ['upcoming', 'completed'].includes(String(body.status)) ? String(body.status) : existing.status;
+  const status = computeScheduleStatus(date, time);
   const reportSlug = body.reportSlug !== undefined || body.report_slug !== undefined ? String(body.reportSlug ?? body.report_slug ?? '').trim().slice(0, 80) : existing.report_slug;
   const notes = body.notes !== undefined ? String(body.notes).trim().slice(0, 500) : existing.notes;
   const notesEn = body.notes_en !== undefined ? String(body.notes_en).trim().slice(0, 500) : existing.notes_en;
