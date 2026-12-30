@@ -9,6 +9,7 @@ import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { IconArchive, IconCalendar, IconJournal, IconScholars, IconSearch } from '@/components/AcademicIcons';
 import { members, publications, reportSummaries, schedule } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
+import { useAuth } from '@/lib/auth';
 
 interface SearchEntry {
   id: string;
@@ -21,20 +22,23 @@ interface SearchEntry {
 
 export function SearchDialog() {
   const { isEn, prefix, searchOpen, setSearchOpen } = useApp();
+  const { canViewFull } = useAuth();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
 
   const allEntries = useMemo<SearchEntry[]>(() => {
     const list: SearchEntry[] = [];
-    for (const r of reportSummaries) {
-      list.push({
-        id: `r-${r.slug}`,
-        group: isEn ? 'Reports' : '汇报',
-        title: isEn ? r.title_en : r.title,
-        sub: `${r.date} · ${isEn ? r.speaker_en : r.speaker} · ${r.formats.join(', ')}`,
-        to: `${prefix}/reports/${r.slug}`,
-        icon: <IconArchive className="h-4 w-4" />,
-      });
+    if (canViewFull) {
+      for (const r of reportSummaries) {
+        list.push({
+          id: `r-${r.slug}`,
+          group: isEn ? 'Reports' : '汇报',
+          title: isEn ? r.title_en : r.title,
+          sub: `${r.date} · ${isEn ? r.speaker_en : r.speaker} · ${r.formats.join(', ')}`,
+          to: `${prefix}/reports/${r.slug}`,
+          icon: <IconArchive className="h-4 w-4" />,
+        });
+      }
     }
     for (const m of members) {
       list.push({
@@ -42,7 +46,7 @@ export function SearchDialog() {
         group: isEn ? 'Members' : '成员',
         title: isEn ? m.name_en : m.name,
         sub: `${isEn ? m.role_en : m.role_zh} · ${(isEn ? m.focus_en : m.focus).join(' / ')}`,
-        to: `${prefix}/members/${m.id}`,
+        to: canViewFull ? `${prefix}/members/${m.id}` : `${prefix}/members/`,
         icon: <IconScholars className="h-4 w-4" />,
       });
     }
@@ -56,18 +60,20 @@ export function SearchDialog() {
         icon: <IconJournal className="h-4 w-4" />,
       });
     }
-    for (const s of schedule) {
-      list.push({
-        id: `s-${s.id}`,
-        group: isEn ? 'Schedule' : '日程',
-        title: isEn ? s.title_en : s.title,
-        sub: `${s.date} ${s.time} · ${(isEn ? s.speakers_en : s.speakers).join(', ')}`,
-        to: `${prefix}/schedule`,
-        icon: <IconCalendar className="h-4 w-4" />,
-      });
+    if (canViewFull) {
+      for (const s of schedule) {
+        list.push({
+          id: `s-${s.id}`,
+          group: isEn ? 'Schedule' : '日程',
+          title: isEn ? s.title_en : s.title,
+          sub: `${s.date} ${s.time} · ${(isEn ? s.speakers_en : s.speakers).join(', ')}`,
+          to: `${prefix}/schedule`,
+          icon: <IconCalendar className="h-4 w-4" />,
+        });
+      }
     }
     return list;
-  }, [isEn, prefix]);
+  }, [isEn, prefix, canViewFull]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

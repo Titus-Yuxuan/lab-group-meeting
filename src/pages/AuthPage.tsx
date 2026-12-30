@@ -147,7 +147,7 @@ export function AuthPage() {
 
   const onGuest = () => {
     enterGuestMode();
-    navigate(`${prefix}/`);
+    navigate(`${prefix}/members/`);
   };
 
   if (isMember && user) {
@@ -216,8 +216,8 @@ export function AuthPage() {
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
           {isEn
-            ? 'First-time members bind their name, student ID, and one unique email. Guests may browse online only (no downloads or uploads).'
-            : '初次注册需绑定「姓名 + 学号 + 唯一邮箱」，经管理员审核通过后方可正式登录。游客仅支持在线查看，不可下载或上传。'}
+            ? 'Guests may browse the Members directory and Publications list only. Approved non-lab members may view full content online; lab members have full download & upload access.'
+            : '游客仅允许查看成员列表与科研成果；已登录的非课题组成员可在线查看完整内容（不可上传或下载）；课题组成员拥有完整权限。'}
         </p>
       </header>
 
@@ -241,7 +241,7 @@ export function AuthPage() {
           className="cursor-pointer text-xs underline underline-offset-4 hover:text-[var(--color-main-title)]"
           style={{ color: 'var(--color-muted)' }}
         >
-          {isEn ? 'Continue as Guest (view only)' : '以游客身份在线浏览（仅查看）'}
+          {isEn ? 'Continue as Guest (Members & Papers)' : '以游客身份浏览（仅成员与成果）'}
         </button>
       </div>
 

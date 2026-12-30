@@ -1127,8 +1127,16 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
 
   if (!authed && !passOk) {
     return jsonResponse(
-      { ok: false, error: '游客仅支持在线查看，请先登录已通过审核的课题组账号后再上传汇报。' },
+      { ok: false, error: '游客仅支持在线查看成员与成果列表，请先登录课题组成员账号后再上传汇报。' },
       401,
+      origin,
+      env,
+    );
+  }
+  if (authed && authed.is_lab_member === 0 && !passOk) {
+    return jsonResponse(
+      { ok: false, error: '当前账号为非课题组成员，仅支持在线查看内容，不可上传汇报。' },
+      403,
       origin,
       env,
     );

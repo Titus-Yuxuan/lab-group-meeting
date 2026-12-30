@@ -27,6 +27,10 @@ interface AuthContextValue {
   user: AuthUser | null;
   token: string;
   isMember: boolean;
+  isLabMember: boolean;
+  canViewFull: boolean;
+  canDownload: boolean;
+  canUpload: boolean;
   isGuest: boolean;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
@@ -224,6 +228,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token]);
 
   const isMember = Boolean(user && user.status === 'approved');
+  const isLabMember = Boolean(isMember && user?.is_lab_member);
+  const canViewFull = isMember;
+  const canDownload = isLabMember;
+  const canUpload = isLabMember;
   const isGuest = !isMember && (guestFlag || !loading);
 
   return (
@@ -234,6 +242,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         token,
         isMember,
+        isLabMember,
+        canViewFull,
+        canDownload,
+        canUpload,
         isGuest,
         isAdmin: Boolean(user && user.is_admin),
         login,

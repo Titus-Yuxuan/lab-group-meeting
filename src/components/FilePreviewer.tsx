@@ -8,13 +8,13 @@ import { useAuth } from '@/lib/auth';
 
 export function FilePreviewer({ file }: { file: ReportFile }) {
   const { isEn, prefix } = useApp();
-  const { isMember } = useAuth();
+  const { canDownload, canViewFull } = useAuth();
 
   const downloadUrl = withBase(file.downloadUrl);
   const previewUrl = file.previewUrl ? withBase(file.previewUrl) : null;
   const iframeUrl =
     previewUrl && (file.previewKind === 'pdf' || file.previewKind === 'office-pdf')
-      ? isMember
+      ? canDownload
         ? `${previewUrl}#navpanes=0&view=FitH`
         : `${previewUrl}#toolbar=0&navpanes=0&view=FitH`
       : previewUrl || undefined;
@@ -40,7 +40,7 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isMember ? (
+          {canDownload ? (
             <>
               {previewUrl &&
                 (file.previewKind === 'pdf' ||
@@ -64,6 +64,10 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
                 </a>
               </GlassButton>
             </>
+          ) : canViewFull ? (
+            <span className="acad-badge">
+              {isEn ? 'Lab members only: download' : '仅课题组成员可下载'}
+            </span>
           ) : (
             <GlassButton asChild size="sm" icon={<IconShield className="h-3.5 w-3.5" />}>
               <Link to={`${prefix}/auth`}>
@@ -99,7 +103,7 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
               style={{ borderColor: 'var(--border-light)' }}
             />
           </div>
-          {isMember ? (
+          {canDownload ? (
             <div
               className="border-t px-5 py-2.5 text-xs"
               style={{
@@ -129,9 +133,13 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
                 color: 'var(--color-muted)',
               }}
             >
-              {isEn
-                ? 'Guest mode allows online viewing only. Sign in to download original files.'
-                : '当前为游客模式，仅支持在线查看；下载原文件请先登录已通过审核的课题组账号。'}
+              {canViewFull
+                ? isEn
+                  ? 'Non-lab-member accounts may view full content online only; downloading is restricted to lab members.'
+                  : '当前为非课题组成员账号，支持完整在线查看；下载原文件仅限课题组成员。'
+                : isEn
+                  ? 'Guest mode allows online viewing only. Sign in as a lab member to download original files.'
+                  : '请先登录课题组成员账号以下载原文件。'}
             </div>
           )}
         </div>
@@ -217,7 +225,7 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
                 ? 'Please download the original file to inspect it locally.'
                 : '请点击下方按钮下载原文件后使用本地软件打开。'}
           </p>
-          {isMember ? (
+          {canDownload ? (
             <GlassButton
               asChild
               material="tinted"
@@ -228,6 +236,10 @@ export function FilePreviewer({ file }: { file: ReportFile }) {
                 {isEn ? `Download ${file.name}` : `下载 ${file.name}`}
               </a>
             </GlassButton>
+          ) : canViewFull ? (
+            <span className="acad-badge">
+              {isEn ? 'Downloading is restricted to lab members' : '仅课题组成员可下载原文件'}
+            </span>
           ) : (
             <GlassButton asChild icon={<IconShield className="h-4 w-4" />}>
               <Link to={`${prefix}/auth`}>

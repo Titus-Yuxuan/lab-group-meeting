@@ -4,11 +4,13 @@ import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid
 import { IconScholars } from '@/components/AcademicIcons';
 import { members } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
+import { useAuth } from '@/lib/auth';
 
 const SEAL_TONES = ['#1E3246', '#2E5E88', '#2E7D32', '#A67C52'];
 
 export function MembersPage() {
   const { isEn, prefix } = useApp();
+  const { canViewFull } = useAuth();
   const [role, setRole] = useState('ALL');
 
   const roleTabs: GlassTabOption<string>[] = [
@@ -113,9 +115,11 @@ export function MembersPage() {
                       <span key={f} className="acad-badge">{f}</span>
                     ))}
                   </div>
-                  <span className="acad-badge acad-badge-navy font-mono">
-                    {isEn ? `${m.reportCount} reports` : `${m.reportCount} 份汇报`}
-                  </span>
+                  {canViewFull && (
+                    <span className="acad-badge acad-badge-navy font-mono">
+                      {isEn ? `${m.reportCount} reports` : `${m.reportCount} 份汇报`}
+                    </span>
+                  )}
                 </div>
               </div>
             </Link>

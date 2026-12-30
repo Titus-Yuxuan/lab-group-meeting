@@ -6,13 +6,13 @@ import { AppProvider } from '@/lib/app-context';
 import { AuthProvider } from '@/lib/auth';
 import { getBase, isOfflinePreview } from '@/lib/data';
 import { AppShell } from '@/components/AppShell';
+import { AccessGate } from '@/components/AccessGate';
 
 import { HomePage } from '@/pages/HomePage';
 import { ReportsPage } from '@/pages/ReportsPage';
 import { ReportDetailPage } from '@/pages/ReportDetailPage';
 import { MembersPage } from '@/pages/MembersPage';
 import { MemberDetailPage } from '@/pages/MemberDetailPage';
-import { MemberJoinPage } from '@/pages/MemberJoinPage';
 import { AuthPage } from '@/pages/AuthPage';
 import { AdminPage } from '@/pages/AdminPage';
 import { SchedulePage } from '@/pages/SchedulePage';
@@ -26,47 +26,47 @@ function AppRoutes() {
     <AppShell>
       <Routes>
         {/* Chinese (Default) */}
-        <Route path="/" element={<HomePage />} />
-        <Route path="/reports" element={<ReportsPage />} />
-        <Route path="/reports/" element={<ReportsPage />} />
-        <Route path="/reports/:slug" element={<ReportDetailPage />} />
+        <Route path="/" element={<AccessGate mode="login"><HomePage /></AccessGate>} />
+        <Route path="/reports" element={<AccessGate mode="login"><ReportsPage /></AccessGate>} />
+        <Route path="/reports/" element={<AccessGate mode="login"><ReportsPage /></AccessGate>} />
+        <Route path="/reports/:slug" element={<AccessGate mode="login"><ReportDetailPage /></AccessGate>} />
         <Route path="/members" element={<MembersPage />} />
         <Route path="/members/" element={<MembersPage />} />
-        <Route path="/members/join" element={<MemberJoinPage />} />
-        <Route path="/members/join/" element={<MemberJoinPage />} />
-        <Route path="/members/:id" element={<MemberDetailPage />} />
-        <Route path="/schedule" element={<SchedulePage />} />
+        <Route path="/members/join" element={<Navigate to="/auth?tab=register" replace />} />
+        <Route path="/members/join/" element={<Navigate to="/auth?tab=register" replace />} />
+        <Route path="/members/:id" element={<AccessGate mode="login"><MemberDetailPage /></AccessGate>} />
+        <Route path="/schedule" element={<AccessGate mode="login"><SchedulePage /></AccessGate>} />
         <Route path="/publications" element={<PublicationsPage />} />
-        <Route path="/resources" element={<ResourcesPage />} />
-        <Route path="/guide" element={<GuidePage />} />
-        <Route path="/guide/" element={<GuidePage />} />
+        <Route path="/resources" element={<AccessGate mode="login"><ResourcesPage /></AccessGate>} />
+        <Route path="/guide" element={<AccessGate mode="login"><GuidePage /></AccessGate>} />
+        <Route path="/guide/" element={<AccessGate mode="login"><GuidePage /></AccessGate>} />
         <Route path="/guide/templates" element={<Navigate to="/guide/" replace />} />
-        <Route path="/submit" element={<SubmitPage />} />
-        <Route path="/submit/" element={<SubmitPage />} />
+        <Route path="/submit" element={<AccessGate mode="lab-member"><SubmitPage /></AccessGate>} />
+        <Route path="/submit/" element={<AccessGate mode="lab-member"><SubmitPage /></AccessGate>} />
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/auth/" element={<AuthPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/admin/" element={<AdminPage />} />
 
         {/* English Mirror */}
-        <Route path="/en" element={<HomePage />} />
-        <Route path="/en/" element={<HomePage />} />
-        <Route path="/en/reports" element={<ReportsPage />} />
-        <Route path="/en/reports/" element={<ReportsPage />} />
-        <Route path="/en/reports/:slug" element={<ReportDetailPage />} />
+        <Route path="/en" element={<AccessGate mode="login"><HomePage /></AccessGate>} />
+        <Route path="/en/" element={<AccessGate mode="login"><HomePage /></AccessGate>} />
+        <Route path="/en/reports" element={<AccessGate mode="login"><ReportsPage /></AccessGate>} />
+        <Route path="/en/reports/" element={<AccessGate mode="login"><ReportsPage /></AccessGate>} />
+        <Route path="/en/reports/:slug" element={<AccessGate mode="login"><ReportDetailPage /></AccessGate>} />
         <Route path="/en/members" element={<MembersPage />} />
         <Route path="/en/members/" element={<MembersPage />} />
-        <Route path="/en/members/join" element={<MemberJoinPage />} />
-        <Route path="/en/members/join/" element={<MemberJoinPage />} />
-        <Route path="/en/members/:id" element={<MemberDetailPage />} />
-        <Route path="/en/schedule" element={<SchedulePage />} />
+        <Route path="/en/members/join" element={<Navigate to="/en/auth?tab=register" replace />} />
+        <Route path="/en/members/join/" element={<Navigate to="/en/auth?tab=register" replace />} />
+        <Route path="/en/members/:id" element={<AccessGate mode="login"><MemberDetailPage /></AccessGate>} />
+        <Route path="/en/schedule" element={<AccessGate mode="login"><SchedulePage /></AccessGate>} />
         <Route path="/en/publications" element={<PublicationsPage />} />
-        <Route path="/en/resources" element={<ResourcesPage />} />
-        <Route path="/en/guide" element={<GuidePage />} />
-        <Route path="/en/guide/" element={<GuidePage />} />
+        <Route path="/en/resources" element={<AccessGate mode="login"><ResourcesPage /></AccessGate>} />
+        <Route path="/en/guide" element={<AccessGate mode="login"><GuidePage /></AccessGate>} />
+        <Route path="/en/guide/" element={<AccessGate mode="login"><GuidePage /></AccessGate>} />
         <Route path="/en/guide/templates" element={<Navigate to="/en/guide/" replace />} />
-        <Route path="/en/submit" element={<SubmitPage />} />
-        <Route path="/en/submit/" element={<SubmitPage />} />
+        <Route path="/en/submit" element={<AccessGate mode="lab-member"><SubmitPage /></AccessGate>} />
+        <Route path="/en/submit/" element={<AccessGate mode="lab-member"><SubmitPage /></AccessGate>} />
         <Route path="/en/auth" element={<AuthPage />} />
         <Route path="/en/auth/" element={<AuthPage />} />
         <Route path="/en/admin" element={<AdminPage />} />
