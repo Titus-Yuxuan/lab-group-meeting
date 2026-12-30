@@ -12,10 +12,11 @@ import {
   IconShield,
   IconUpload,
 } from '@/components/AcademicIcons';
-import { config, publications, reportSummaries, schedule } from '@/lib/data';
+import { config, reportSummaries } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
 import { useAuth } from '@/lib/auth';
 import { useLiveMembers } from '@/lib/members';
+import { useLiveContent } from '@/lib/content';
 
 const EN_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -23,6 +24,7 @@ export function HomePage() {
   const { isEn, prefix } = useApp();
   const { canViewFull, canUpload } = useAuth();
   const { members } = useLiveMembers();
+  const { schedules: schedule, publications } = useLiveContent();
 
   const recent = reportSummaries.slice(0, 5);
   const featured = recent[0] || null;

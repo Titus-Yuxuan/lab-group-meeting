@@ -1,16 +1,59 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
-import { IconArrowRight, IconUpload } from '@/components/AcademicIcons';
-import { reportSummaries, schedule } from '@/lib/data';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { toast } from '@/components/liquid-glass/glass-toast';
+import { IconArrowRight, IconUpload, IconX } from '@/components/AcademicIcons';
+import { reportSummaries, type ScheduleItem } from '@/lib/data';
 import { useApp } from '@/lib/app-context';
+import { useAuth } from '@/lib/auth';
+import { useLiveContent } from '@/lib/content';
+import { buildWriteHeaders, getSavedAdminPasscode } from '@/lib/admin-auth';
+
+interface ScheduleForm {
+  date: string;
+  time: string;
+  location: string;
+  title: string;
+  title_en: string;
+  speakers: string;
+  type: 'paper' | 'progress' | 'demo' | 'guest';
+  status: 'upcoming' | 'completed';
+  reportSlug: string;
+  notes: string;
+}
+
+const emptyForm = (): ScheduleForm => ({
+  date: new Date().toISOString().slice(0, 10),
+  time: '14:00 - 15:30',
+  location: '',
+  title: '',
+  title_en: '',
+  speakers: '',
+  type: 'progress',
+  status: 'upcoming',
+  reportSlug: '',
+  notes: '',
+});
 
 export function SchedulePage() {
   const { isEn, prefix } = useApp();
+  const { isLabMember, isAdmin, authHeaders } = useAuth();
+  const { apiBase, schedules, loading, refreshSchedules } = useLiveContent();
+
+  const canManage = isAdmin || Boolean(getSavedAdminPasscode());
+  const canCreate = isLabMember || canManage;
+
   const [status, setStatus] = useState<'all' | 'upcoming' | 'completed'>('all');
+  const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+  const [editing, setEditing] = useState<ScheduleItem | null>(null);
+  const [form, setForm] = useState<ScheduleForm>(emptyForm());
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const tabs: GlassTabOption<'all' | 'upcoming' | 'completed'>[] = [
-    { value: 'all', label: isEn ? `All (${schedule.length})` : `全部 (${schedule.length})` },
+    { value: 'all', label: isEn ? `All (${schedules.length})` : `全部 (${schedules.length})` },
     { value: 'upcoming', label: isEn ? 'Upcoming' : '即将举行' },
     { value: 'completed', label: isEn ? 'Completed' : '已结束' },
   ];
@@ -23,7 +66,7 @@ export function SchedulePage() {
     return map;
   }, []);
 
-  const resolveSlug = (s: (typeof schedule)[number]) => {
+  const resolveSlug = (s: ScheduleItem) => {
     if (s.reportSlug && reportSummaries.some((r) => r.slug === s.reportSlug)) return s.reportSlug;
     return reportByDate.get(s.date) || null;
   };
@@ -36,26 +79,116 @@ export function SchedulePage() {
 
   const filtered = useMemo(
     () =>
-      [...schedule]
+      [...schedules]
         .filter((s) => status === 'all' || s.status === status)
         .sort((a, b) => b.date.localeCompare(a.date)),
-    [status],
+    [schedules, status],
   );
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm(emptyForm());
+    setFormError('');
+    setModalMode('create');
+  };
+
+  const openEdit = (item: ScheduleItem) => {
+    setEditing(item);
+    setForm({
+      date: item.date,
+      time: item.time,
+      location: item.location,
+      title: item.title,
+      title_en: item.title_en === item.title ? '' : item.title_en,
+      speakers: item.speakers.join('，'),
+      type: (['paper', 'progress', 'demo', 'guest'].includes(item.type) ? item.type : 'progress') as ScheduleForm['type'],
+      status: item.status === 'completed' ? 'completed' : 'upcoming',
+      reportSlug: item.reportSlug || '',
+      notes: item.notes,
+    });
+    setFormError('');
+    setModalMode('edit');
+  };
+
+  const onSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date)) {
+      setFormError('日期格式应为 YYYY-MM-DD。');
+      return;
+    }
+    if (!form.title.trim()) {
+      setFormError('请填写组会主题。');
+      return;
+    }
+    setSaving(true);
+    try {
+      const url =
+        modalMode === 'create'
+          ? `${apiBase}/schedules`
+          : `${apiBase}/schedules/${encodeURIComponent(editing!.id)}`;
+      const res = await fetch(url, {
+        method: modalMode === 'create' ? 'POST' : 'PATCH',
+        headers: buildWriteHeaders(authHeaders),
+        body: JSON.stringify(form),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setFormError(data.error || '保存失败，请重试。');
+        return;
+      }
+      toast.success(modalMode === 'create' ? '已新增日程' : '已更新日程');
+      setModalMode(null);
+      await refreshSchedules();
+    } catch {
+      setFormError('网络请求失败，请重试。');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onDelete = async (item: ScheduleItem) => {
+    if (!window.confirm(`确定删除日程「${item.title}」？`)) return;
+    const res = await fetch(`${apiBase}/schedules/${encodeURIComponent(item.id)}`, {
+      method: 'DELETE',
+      headers: buildWriteHeaders(authHeaders),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok) {
+      toast.error(data.error || '删除失败');
+      return;
+    }
+    toast.success('已删除日程');
+    await refreshSchedules();
+  };
 
   return (
     <div className="space-y-6 pt-3">
-      <header className="border-b pb-5" style={{ borderColor: 'var(--border-mid)' }}>
-        <div className="text-[11px] font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--color-accent)' }}>
-          {isEn ? 'Seminar Calendar' : '组会排期'}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--border-mid)' }}>
+        <div>
+          <div className="text-[11px] font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--color-accent)' }}>
+            {isEn ? 'Seminar Calendar' : '组会排期'}
+          </div>
+          <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.6rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
+            {isEn ? 'Group Meeting Schedule' : '组会日程与排班表'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+            {isEn
+              ? 'Live schedule stored in D1. Lab members can add new sessions; admins can edit or delete.'
+              : '实时读取 D1 数据库的组会日程。课题组成员可新增日程，仅管理员可修改与删除。'}
+          </p>
         </div>
-        <h1 className="font-editorial mt-1.5 text-[clamp(1.8rem,3.6vw,2.6rem)] font-bold" style={{ color: 'var(--color-main-title)' }}>
-          {isEn ? 'Group Meeting Schedule' : '组会日程与排班表'}
-        </h1>
-        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-          {isEn
-            ? 'Upcoming sessions and archived meetings linked directly to reports. Edit data/schedule.json to update.'
-            : '查看待召开组会安排与历史记录，已归档场次可一键跳转至预览页。编辑 data/schedule.json 即可维护。'}
-        </p>
+
+        {canCreate && (
+          <GlassButton
+            size="sm"
+            material="tinted"
+            className="bg-[#1E3246] text-[#FCF9F2]"
+            onClick={openCreate}
+          >
+            {isEn ? '+ Add Session' : '+ 新增日程'}
+          </GlassButton>
+        )}
       </header>
 
       <div>
@@ -68,7 +201,11 @@ export function SchedulePage() {
         />
       </div>
 
-      {filtered.length > 0 ? (
+      {loading ? (
+        <div className="paper-card p-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
+          {isEn ? 'Loading schedule...' : '正在加载日程...'}
+        </div>
+      ) : filtered.length > 0 ? (
         <div className="space-y-3.5">
           {filtered.map((item) => {
             const [y, m, d] = item.date.split('-');
@@ -82,15 +219,17 @@ export function SchedulePage() {
                     borderColor: 'var(--border-mid)',
                   }}
                 >
-                  <div className="font-mono text-[10.5px] font-semibold" style={{ color: 'var(--color-accent)' }}>
+                  <div className="font-mono text-[10.5px]" style={{ color: 'var(--color-muted)' }}>
                     {y}/{m}
                   </div>
-                  <div className="font-editorial text-[26px] font-bold leading-tight tabular-nums" style={{ color: 'var(--color-main-title)' }}>
+                  <div className="font-editorial text-[26px] font-bold leading-none tabular-nums" style={{ color: 'var(--color-main-title)' }}>
                     {d}
                   </div>
-                  <div className="font-mono text-[10.5px]" style={{ color: 'var(--color-muted)' }}>
-                    {item.time.split(' ')[0]}
-                  </div>
+                  {item.time && (
+                    <div className="mt-1 font-mono text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                      {item.time.split('-')[0].trim()}
+                    </div>
+                  )}
                 </div>
 
                 <div className="min-w-[220px] flex-1">
@@ -105,19 +244,27 @@ export function SchedulePage() {
                   </h3>
                   <div className="mt-1 flex flex-wrap gap-2 text-[13px]" style={{ color: 'var(--color-muted)' }}>
                     <span>{(isEn ? item.speakers_en : item.speakers).join(isEn ? ', ' : '、')}</span>
-                    <span>·</span>
-                    <span>{item.time}</span>
-                    <span>·</span>
-                    <span>{isEn ? item.location_en : item.location}</span>
+                    {item.time && (
+                      <>
+                        <span>·</span>
+                        <span>{item.time}</span>
+                      </>
+                    )}
+                    {item.location && (
+                      <>
+                        <span>·</span>
+                        <span>{isEn ? item.location_en : item.location}</span>
+                      </>
+                    )}
                   </div>
                   {(item.notes || item.notes_en) && (
-                    <p className="mt-2 text-[13.5px]" style={{ color: 'var(--color-muted)' }}>
+                    <p className="mt-2 text-[13px]" style={{ color: 'var(--color-muted)' }}>
                       {isEn ? item.notes_en : item.notes}
                     </p>
                   )}
                 </div>
 
-                <div className="shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {slug ? (
                     <GlassButton
                       asChild
@@ -131,11 +278,32 @@ export function SchedulePage() {
                         {isEn ? 'View Report' : '查看汇报'}
                       </Link>
                     </GlassButton>
-                  ) : item.status === 'upcoming' ? (
+                  ) : isLabMember ? (
                     <GlassButton asChild size="sm" icon={<IconUpload className="h-3.5 w-3.5" />}>
-                      <Link to={`${prefix}/submit`}>{isEn ? 'Submit' : '去提交'}</Link>
+                      <Link to={`${prefix}/submit`}>
+                        {isEn ? 'Submit' : '去提交'}
+                      </Link>
                     </GlassButton>
                   ) : null}
+
+                  {canManage && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(item)}
+                        className="acad-badge acad-badge-navy cursor-pointer"
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(item)}
+                        className="acad-badge acad-badge-crimson cursor-pointer"
+                      >
+                        删除
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -143,8 +311,106 @@ export function SchedulePage() {
         </div>
       ) : (
         <div className="paper-card p-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
-          {isEn ? 'No schedule records match this filter.' : '当前筛选下暂无日程记录。'}
+          {isEn ? 'No sessions in this category.' : '当前分类下暂无日程。'}
         </div>
+      )}
+
+      {modalMode && createPortal(
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-x-hidden overscroll-x-none bg-[#181613]/35 p-4 backdrop-blur-sm touch-pan-y"
+          onClick={() => setModalMode(null)}
+        >
+          <form
+            onSubmit={onSave}
+            onClick={(e) => e.stopPropagation()}
+            className="paper-sheet max-h-[calc(100vh-3rem)] w-full max-w-xl space-y-4 overflow-x-hidden overflow-y-auto overscroll-x-none p-6 sm:p-8 touch-pan-y"
+          >
+            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-light)' }}>
+              <h2 className="font-editorial text-xl font-bold" style={{ color: 'var(--color-main-title)' }}>
+                {modalMode === 'create' ? '新增组会日程' : '编辑组会日程'}
+              </h2>
+              <button type="button" onClick={() => setModalMode(null)} className="cursor-pointer rounded-full p-1 hover:bg-black/5">
+                <IconX className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>日期 *</label>
+                <GlassInput type="date" value={form.date} onValueChange={(v) => setForm((s) => ({ ...s, date: v }))} className="w-full" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>时间段</label>
+                <GlassInput value={form.time} onValueChange={(v) => setForm((s) => ({ ...s, time: v }))} placeholder="14:00 - 15:30" className="w-full" />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>组会主题 *</label>
+              <GlassInput value={form.title} onValueChange={(v) => setForm((s) => ({ ...s, title: v }))} placeholder="如：多模态推理阶段汇报" className="w-full" />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>主讲人（逗号分隔）</label>
+                <GlassInput value={form.speakers} onValueChange={(v) => setForm((s) => ({ ...s, speakers: v }))} placeholder="如：张三，李四" className="w-full" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>地点 / 会议方式</label>
+                <GlassInput value={form.location} onValueChange={(v) => setForm((s) => ({ ...s, location: v }))} placeholder="如：信息楼 402 / 线上" className="w-full" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>类型</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['progress', 'paper', 'demo', 'guest'] as const).map((t) => (
+                    <button key={t} type="button" onClick={() => setForm((s) => ({ ...s, type: t }))} className={`acad-badge cursor-pointer border ${form.type === t ? 'active' : ''}`}>
+                      {typeLabel(t)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>状态</label>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => setForm((s) => ({ ...s, status: 'upcoming' }))} className={`acad-badge cursor-pointer border ${form.status === 'upcoming' ? 'active' : ''}`}>
+                    即将举行
+                  </button>
+                  <button type="button" onClick={() => setForm((s) => ({ ...s, status: 'completed' }))} className={`acad-badge cursor-pointer border ${form.status === 'completed' ? 'active' : ''}`}>
+                    已结束
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold" style={{ color: 'var(--color-main-title)' }}>备注（选填）</label>
+              <textarea
+                value={form.notes}
+                onChange={(e) => setForm((s) => ({ ...s, notes: e.target.value }))}
+                rows={2}
+                className="w-full resize-y rounded-xl border px-3.5 py-2 text-sm outline-none"
+                style={{ backgroundColor: 'var(--bg-soft)', borderColor: 'var(--border-mid)', color: 'var(--color-body)' }}
+              />
+            </div>
+
+            {formError && (
+              <div className="rounded-xl border px-4 py-2.5 text-sm" style={{ backgroundColor: 'var(--bg-limit)', borderColor: 'var(--border-limit)', color: 'var(--color-limit)' }}>
+                {formError}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2.5 border-t pt-4" style={{ borderColor: 'var(--border-light)' }}>
+              <GlassButton type="button" size="sm" onClick={() => setModalMode(null)}>取消</GlassButton>
+              <GlassButton type="submit" size="sm" material="tinted" disabled={saving} className="bg-[#1E3246] text-[#FCF9F2]">
+                {saving ? '保存中...' : modalMode === 'create' ? '确认新增' : '保存修改'}
+              </GlassButton>
+            </div>
+          </form>
+        </div>,
+        document.body,
       )}
     </div>
   );

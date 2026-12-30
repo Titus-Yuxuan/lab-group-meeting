@@ -5,6 +5,7 @@ import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { AppProvider } from '@/lib/app-context';
 import { AuthProvider } from '@/lib/auth';
 import { LiveMembersProvider } from '@/lib/members';
+import { LiveContentProvider } from '@/lib/content';
 import { getBase, isOfflinePreview } from '@/lib/data';
 import { AppShell } from '@/components/AppShell';
 import { AccessGate } from '@/components/AccessGate';
@@ -84,8 +85,10 @@ export default function App() {
     <AppProvider>
       <AuthProvider>
         <LiveMembersProvider>
-          <AppRoutes />
-          <GlassToaster gather={false} side="top" align="end" />
+          <LiveContentProvider>
+            <AppRoutes />
+            <GlassToaster gather={false} side="top" align="end" />
+          </LiveContentProvider>
         </LiveMembersProvider>
       </AuthProvider>
     </AppProvider>

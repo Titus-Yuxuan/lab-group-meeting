@@ -3,9 +3,6 @@ import reportsFull from '@generated/reports.json';
 import reportsList from '@generated/reports-list.json';
 import membersData from '@generated/members.json';
 import facetsData from '@generated/facets.json';
-import scheduleData from '@data/schedule.json';
-import publicationsData from '@data/publications.json';
-import resourcesData from '@data/resources.json';
 
 export interface ReportFile {
   name: string;
@@ -126,9 +123,6 @@ export const facets = facetsData as {
   formats: string[];
   speakers: { id: string; name: string; name_en: string }[];
 };
-export const schedule = scheduleData as ScheduleItem[];
-export const publications = publicationsData as PublicationItem[];
-export const resources = resourcesData as ResourceGroup[];
 
 declare const __LAB_OFFLINE__: boolean | undefined;
 

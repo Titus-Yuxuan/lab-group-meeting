@@ -1518,6 +1518,426 @@ async function handleReportUpload(request: Request, env: Env, origin: string | n
   }
 }
 
+/* ==================== D1 Content CRUD (Schedules / Publications / Resources) ==================== */
+
+async function requireLabMemberOrAdmin(
+  request: Request,
+  env: Env,
+): Promise<{ ok: true; actor: string; isAdmin: boolean } | { ok: false; status: number; error: string }> {
+  const adminOk = await isAdminAuthorized(request, env);
+  if (adminOk) {
+    const user = await getAuthenticatedUser(request, env);
+    return { ok: true, actor: user?.name || '管理员', isAdmin: true };
+  }
+  const user = await getAuthenticatedUser(request, env);
+  if (!user) {
+    return { ok: false, status: 401, error: '请先登录课题组成员账号后再新增。' };
+  }
+  if (user.is_lab_member === 0) {
+    return { ok: false, status: 403, error: '当前账号为非课题组成员，仅可查看，不可新增。' };
+  }
+  return { ok: true, actor: user.name, isAdmin: false };
+}
+
+interface ScheduleRow {
+  id: string;
+  date: string;
+  time: string;
+  location: string;
+  location_en: string;
+  title: string;
+  title_en: string;
+  speakers: string;
+  speakers_en: string;
+  type: string;
+  status: string;
+  report_slug: string;
+  notes: string;
+  notes_en: string;
+  created_by: string;
+  created_at: string;
+}
+
+function toPublicSchedule(r: ScheduleRow) {
+  const sp = splitList(r.speakers, 10);
+  const spEn = splitList(r.speakers_en, 10);
+  return {
+    id: r.id,
+    date: r.date,
+    time: r.time || '',
+    location: r.location || '',
+    location_en: r.location_en || r.location || '',
+    title: r.title,
+    title_en: r.title_en || r.title,
+    speakers: sp,
+    speakers_en: spEn.length ? spEn : sp,
+    type: r.type || 'progress',
+    status: r.status || 'upcoming',
+    reportSlug: r.report_slug || '',
+    notes: r.notes || '',
+    notes_en: r.notes_en || r.notes || '',
+    createdBy: r.created_by || '',
+  };
+}
+
+async function handleListSchedules(env: Env, origin: string | null) {
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM schedules ORDER BY date DESC, created_at DESC',
+  ).all<ScheduleRow>();
+  return jsonResponse({ ok: true, schedules: results.map(toPublicSchedule) }, 200, origin, env);
+}
+
+async function handleCreateSchedule(request: Request, env: Env, origin: string | null) {
+  const gate = await requireLabMemberOrAdmin(request, env);
+  if (!gate.ok) return jsonResponse({ ok: false, error: gate.error }, gate.status, origin, env);
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return jsonResponse({ ok: false, error: '请求格式错误。' }, 400, origin, env);
+
+  const date = String(body.date || '').trim();
+  const title = String(body.title || '').trim().slice(0, 120);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return jsonResponse({ ok: false, error: '日期格式应为 YYYY-MM-DD。' }, 400, origin, env);
+  }
+  if (!title) return jsonResponse({ ok: false, error: '请填写组会主题。' }, 400, origin, env);
+
+  const id = `sch-${date}-${randomShortId().slice(0, 4)}`;
+  const time = String(body.time || '').trim().slice(0, 60);
+  const location = String(body.location || '').trim().slice(0, 120);
+  const locationEn = String(body.location_en || '').trim().slice(0, 120);
+  const titleEn = String(body.title_en || '').trim().slice(0, 160);
+  const speakers = Array.isArray(body.speakers)
+    ? body.speakers.map((s) => String(s).trim()).filter(Boolean).join('，')
+    : splitList(String(body.speakers || ''), 10).join('，');
+  const speakersEn = Array.isArray(body.speakers_en)
+    ? body.speakers_en.map((s) => String(s).trim()).filter(Boolean).join('，')
+    : splitList(String(body.speakers_en || ''), 10).join('，');
+  const type = ['paper', 'progress', 'demo', 'guest'].includes(String(body.type || ''))
+    ? String(body.type)
+    : 'progress';
+  const status = String(body.status || '') === 'completed' ? 'completed' : 'upcoming';
+  const reportSlug = String(body.reportSlug || body.report_slug || '').trim().slice(0, 80);
+  const notes = String(body.notes || '').trim().slice(0, 500);
+  const notesEn = String(body.notes_en || '').trim().slice(0, 500);
+  const nowIso = new Date().toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO schedules (id, date, time, location, location_en, title, title_en, speakers, speakers_en, type, status, report_slug, notes, notes_en, created_by, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`,
+  )
+    .bind(id, date, time, location, locationEn, title, titleEn, speakers, speakersEn, type, status, reportSlug, notes, notesEn, gate.actor, nowIso)
+    .run();
+
+  const row = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(id).first<ScheduleRow>();
+  return jsonResponse({ ok: true, schedule: row ? toPublicSchedule(row) : undefined, message: '日程已新增。' }, 201, origin, env);
+}
+
+async function handleUpdateSchedule(request: Request, env: Env, origin: string | null, id: string) {
+  if (!(await isAdminAuthorized(request, env))) {
+    return jsonResponse({ ok: false, error: '仅管理员可修改日程。' }, 401, origin, env);
+  }
+  const existing = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(id).first<ScheduleRow>();
+  if (!existing) return jsonResponse({ ok: false, error: '未找到该日程。' }, 404, origin, env);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+
+  const date = body.date !== undefined ? String(body.date).trim() : existing.date;
+  const title = body.title !== undefined ? String(body.title).trim().slice(0, 120) : existing.title;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) {
+    return jsonResponse({ ok: false, error: '日期或主题格式不正确。' }, 400, origin, env);
+  }
+  const time = body.time !== undefined ? String(body.time).trim().slice(0, 60) : existing.time;
+  const location = body.location !== undefined ? String(body.location).trim().slice(0, 120) : existing.location;
+  const locationEn = body.location_en !== undefined ? String(body.location_en).trim().slice(0, 120) : existing.location_en;
+  const titleEn = body.title_en !== undefined ? String(body.title_en).trim().slice(0, 160) : existing.title_en;
+  const speakers =
+    body.speakers !== undefined
+      ? Array.isArray(body.speakers)
+        ? body.speakers.map((s) => String(s).trim()).filter(Boolean).join('，')
+        : splitList(String(body.speakers), 10).join('，')
+      : existing.speakers;
+  const speakersEn =
+    body.speakers_en !== undefined
+      ? Array.isArray(body.speakers_en)
+        ? body.speakers_en.map((s) => String(s).trim()).filter(Boolean).join('，')
+        : splitList(String(body.speakers_en), 10).join('，')
+      : existing.speakers_en;
+  const type =
+    body.type !== undefined && ['paper', 'progress', 'demo', 'guest'].includes(String(body.type))
+      ? String(body.type)
+      : existing.type;
+  const status =
+    body.status !== undefined && ['upcoming', 'completed'].includes(String(body.status))
+      ? String(body.status)
+      : existing.status;
+  const reportSlug =
+    body.reportSlug !== undefined || body.report_slug !== undefined
+      ? String(body.reportSlug ?? body.report_slug ?? '').trim().slice(0, 80)
+      : existing.report_slug;
+  const notes = body.notes !== undefined ? String(body.notes).trim().slice(0, 500) : existing.notes;
+  const notesEn = body.notes_en !== undefined ? String(body.notes_en).trim().slice(0, 500) : existing.notes_en;
+
+  await env.DB.prepare(
+    `UPDATE schedules SET date=?1, time=?2, location=?3, location_en=?4, title=?5, title_en=?6, speakers=?7, speakers_en=?8, type=?9, status=?10, report_slug=?11, notes=?12, notes_en=?13 WHERE id=?14`,
+  )
+    .bind(date, time, location, locationEn, title, titleEn, speakers, speakersEn, type, status, reportSlug, notes, notesEn, id)
+    .run();
+  const row = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(id).first<ScheduleRow>();
+  return jsonResponse({ ok: true, schedule: row ? toPublicSchedule(row) : undefined, message: '日程已更新。' }, 200, origin, env);
+}
+
+async function handleDeleteSchedule(request: Request, env: Env, origin: string | null, id: string) {
+  if (!(await isAdminAuthorized(request, env))) {
+    return jsonResponse({ ok: false, error: '仅管理员可删除日程。' }, 401, origin, env);
+  }
+  await env.DB.prepare('DELETE FROM schedules WHERE id = ?1').bind(id).run();
+  return jsonResponse({ ok: true, message: '已删除该日程。' }, 200, origin, env);
+}
+
+interface PublicationRow {
+  id: string;
+  year: number;
+  type: string;
+  title: string;
+  authors: string;
+  venue: string;
+  tags: string;
+  pdf: string;
+  code: string;
+  doi: string;
+  bibtex: string;
+  created_by: string;
+  created_at: string;
+}
+
+function toPublicPublication(p: PublicationRow) {
+  return {
+    id: p.id,
+    year: Number(p.year),
+    type: p.type || 'conference',
+    title: p.title,
+    authors: p.authors || '',
+    venue: p.venue || '',
+    tags: splitList(p.tags, 8),
+    pdf: p.pdf || '',
+    code: p.code || '',
+    doi: p.doi || '',
+    bibtex: p.bibtex || '',
+    createdBy: p.created_by || '',
+  };
+}
+
+async function handleListPublications(env: Env, origin: string | null) {
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM publications ORDER BY year DESC, created_at DESC',
+  ).all<PublicationRow>();
+  return jsonResponse({ ok: true, publications: results.map(toPublicPublication) }, 200, origin, env);
+}
+
+async function handleCreatePublication(request: Request, env: Env, origin: string | null) {
+  const gate = await requireLabMemberOrAdmin(request, env);
+  if (!gate.ok) return jsonResponse({ ok: false, error: gate.error }, gate.status, origin, env);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return jsonResponse({ ok: false, error: '请求格式错误。' }, 400, origin, env);
+
+  const title = String(body.title || '').trim().slice(0, 300);
+  const year = Number(body.year) || new Date().getFullYear();
+  if (!title) return jsonResponse({ ok: false, error: '请填写论文标题。' }, 400, origin, env);
+  if (year < 1900 || year > 2100) return jsonResponse({ ok: false, error: '年份无效。' }, 400, origin, env);
+
+  const id = `pub-${year}-${randomShortId().slice(0, 6)}`;
+  const type = ['conference', 'journal', 'preprint'].includes(String(body.type || ''))
+    ? String(body.type)
+    : 'conference';
+  const authors = String(body.authors || '').trim().slice(0, 500);
+  const venue = String(body.venue || '').trim().slice(0, 240);
+  const tags = Array.isArray(body.tags)
+    ? body.tags.map((t) => String(t).trim()).filter(Boolean).join('，')
+    : splitList(String(body.tags || ''), 8).join('，');
+  const pdf = safeHttpUrl(String(body.pdf || ''));
+  const code = safeHttpUrl(String(body.code || ''));
+  const doi = String(body.doi || '').trim().slice(0, 120);
+  const bibtex = String(body.bibtex || '').trim().slice(0, 2000);
+  const nowIso = new Date().toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO publications (id, year, type, title, authors, venue, tags, pdf, code, doi, bibtex, created_by, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
+  )
+    .bind(id, year, type, title, authors, venue, tags, pdf, code, doi, bibtex, gate.actor, nowIso)
+    .run();
+
+  const row = await env.DB.prepare('SELECT * FROM publications WHERE id = ?1').bind(id).first<PublicationRow>();
+  return jsonResponse({ ok: true, publication: row ? toPublicPublication(row) : undefined, message: '科研成果已新增。' }, 201, origin, env);
+}
+
+async function handleUpdatePublication(request: Request, env: Env, origin: string | null, id: string) {
+  if (!(await isAdminAuthorized(request, env))) {
+    return jsonResponse({ ok: false, error: '仅管理员可修改科研成果。' }, 401, origin, env);
+  }
+  const existing = await env.DB.prepare('SELECT * FROM publications WHERE id = ?1').bind(id).first<PublicationRow>();
+  if (!existing) return jsonResponse({ ok: false, error: '未找到该成果。' }, 404, origin, env);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+
+  const title = body.title !== undefined ? String(body.title).trim().slice(0, 300) : existing.title;
+  const year = body.year !== undefined ? Number(body.year) : existing.year;
+  if (!title || year < 1900 || year > 2100) {
+    return jsonResponse({ ok: false, error: '标题或年份无效。' }, 400, origin, env);
+  }
+  const type =
+    body.type !== undefined && ['conference', 'journal', 'preprint'].includes(String(body.type))
+      ? String(body.type)
+      : existing.type;
+  const authors = body.authors !== undefined ? String(body.authors).trim().slice(0, 500) : existing.authors;
+  const venue = body.venue !== undefined ? String(body.venue).trim().slice(0, 240) : existing.venue;
+  const tags =
+    body.tags !== undefined
+      ? Array.isArray(body.tags)
+        ? body.tags.map((t) => String(t).trim()).filter(Boolean).join('，')
+        : splitList(String(body.tags), 8).join('，')
+      : existing.tags;
+  const pdf = body.pdf !== undefined ? safeHttpUrl(String(body.pdf)) : existing.pdf;
+  const code = body.code !== undefined ? safeHttpUrl(String(body.code)) : existing.code;
+  const doi = body.doi !== undefined ? String(body.doi).trim().slice(0, 120) : existing.doi;
+  const bibtex = body.bibtex !== undefined ? String(body.bibtex).trim().slice(0, 2000) : existing.bibtex;
+
+  await env.DB.prepare(
+    `UPDATE publications SET year=?1, type=?2, title=?3, authors=?4, venue=?5, tags=?6, pdf=?7, code=?8, doi=?9, bibtex=?10 WHERE id=?11`,
+  )
+    .bind(year, type, title, authors, venue, tags, pdf, code, doi, bibtex, id)
+    .run();
+  const row = await env.DB.prepare('SELECT * FROM publications WHERE id = ?1').bind(id).first<PublicationRow>();
+  return jsonResponse({ ok: true, publication: row ? toPublicPublication(row) : undefined, message: '科研成果已更新。' }, 200, origin, env);
+}
+
+async function handleDeletePublication(request: Request, env: Env, origin: string | null, id: string) {
+  if (!(await isAdminAuthorized(request, env))) {
+    return jsonResponse({ ok: false, error: '仅管理员可删除科研成果。' }, 401, origin, env);
+  }
+  await env.DB.prepare('DELETE FROM publications WHERE id = ?1').bind(id).run();
+  return jsonResponse({ ok: true, message: '已删除该成果。' }, 200, origin, env);
+}
+
+interface ResourceRow {
+  id: string;
+  category: string;
+  category_en: string;
+  title: string;
+  title_en: string;
+  desc: string;
+  desc_en: string;
+  url: string;
+  internal: number;
+  sort_order: number;
+  created_by: string;
+  created_at: string;
+}
+
+function toPublicResource(r: ResourceRow) {
+  return {
+    id: r.id,
+    category: r.category,
+    category_en: r.category_en || r.category,
+    title: r.title,
+    title_en: r.title_en || r.title,
+    desc: r.desc || '',
+    desc_en: r.desc_en || r.desc || '',
+    url: r.url,
+    internal: Boolean(r.internal),
+    sortOrder: Number(r.sort_order ?? 100),
+    createdBy: r.created_by || '',
+  };
+}
+
+async function handleListResources(env: Env, origin: string | null) {
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM resources ORDER BY sort_order ASC, created_at ASC',
+  ).all<ResourceRow>();
+  return jsonResponse({ ok: true, resources: results.map(toPublicResource) }, 200, origin, env);
+}
+
+async function handleCreateResource(request: Request, env: Env, origin: string | null) {
+  const gate = await requireLabMemberOrAdmin(request, env);
+  if (!gate.ok) return jsonResponse({ ok: false, error: gate.error }, gate.status, origin, env);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return jsonResponse({ ok: false, error: '请求格式错误。' }, 400, origin, env);
+
+  const category = String(body.category || '').trim().slice(0, 80);
+  const title = String(body.title || '').trim().slice(0, 120);
+  const url = String(body.url || '').trim().slice(0, 400);
+  const internal = body.internal === true || body.internal === 1 || url.startsWith('/');
+  if (!category || !title || !url) {
+    return jsonResponse({ ok: false, error: '分类、标题与链接均为必填项。' }, 400, origin, env);
+  }
+  if (!internal && !/^https?:\/\//i.test(url)) {
+    return jsonResponse({ ok: false, error: '外部链接请以 http:// 或 https:// 开头。' }, 400, origin, env);
+  }
+
+  const id = `res-${randomShortId()}`;
+  const categoryEn = String(body.category_en || '').trim().slice(0, 80);
+  const titleEn = String(body.title_en || '').trim().slice(0, 120);
+  const desc = String(body.desc || '').trim().slice(0, 300);
+  const descEn = String(body.desc_en || '').trim().slice(0, 300);
+  const sortOrder = Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 100;
+  const nowIso = new Date().toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO resources (id, category, category_en, title, title_en, desc, desc_en, url, internal, sort_order, created_by, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
+  )
+    .bind(id, category, categoryEn, title, titleEn, desc, descEn, url, internal ? 1 : 0, sortOrder, gate.actor, nowIso)
+    .run();
+  const row = await env.DB.prepare('SELECT * FROM resources WHERE id = ?1').bind(id).first<ResourceRow>();
+  return jsonResponse({ ok: true, resource: row ? toPublicResource(row) : undefined, message: '资源链接已新增。' }, 201, origin, env);
+}
+
+async function handleUpdateResource(request: Request, env: Env, origin: string | null, id: string) {
+  if (!(await isAdminAuthorized(request, env))) {
+    return jsonResponse({ ok: false, error: '仅管理员可修改资源。' }, 401, origin, env);
+  }
+  const existing = await env.DB.prepare('SELECT * FROM resources WHERE id = ?1').bind(id).first<ResourceRow>();
+  if (!existing) return jsonResponse({ ok: false, error: '未找到该资源。' }, 404, origin, env);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+
+  const category = body.category !== undefined ? String(body.category).trim().slice(0, 80) : existing.category;
+  const title = body.title !== undefined ? String(body.title).trim().slice(0, 120) : existing.title;
+  const url = body.url !== undefined ? String(body.url).trim().slice(0, 400) : existing.url;
+  const internal =
+    body.internal !== undefined
+      ? body.internal === true || body.internal === 1
+        ? 1
+        : 0
+      : existing.internal;
+  if (!category || !title || !url) {
+    return jsonResponse({ ok: false, error: '分类、标题与链接不能为空。' }, 400, origin, env);
+  }
+  if (!internal && !/^https?:\/\//i.test(url)) {
+    return jsonResponse({ ok: false, error: '外部链接请以 http:// 或 https:// 开头。' }, 400, origin, env);
+  }
+  const categoryEn = body.category_en !== undefined ? String(body.category_en).trim().slice(0, 80) : existing.category_en;
+  const titleEn = body.title_en !== undefined ? String(body.title_en).trim().slice(0, 120) : existing.title_en;
+  const desc = body.desc !== undefined ? String(body.desc).trim().slice(0, 300) : existing.desc;
+  const descEn = body.desc_en !== undefined ? String(body.desc_en).trim().slice(0, 300) : existing.desc_en;
+  const sortOrder = body.sortOrder !== undefined && Number.isFinite(Number(body.sortOrder))
+    ? Number(body.sortOrder)
+    : existing.sort_order;
+
+  await env.DB.prepare(
+    `UPDATE resources SET category=?1, category_en=?2, title=?3, title_en=?4, desc=?5, desc_en=?6, url=?7, internal=?8, sort_order=?9 WHERE id=?10`,
+  )
+    .bind(category, categoryEn, title, titleEn, desc, descEn, url, internal, sortOrder, id)
+    .run();
+  const row = await env.DB.prepare('SELECT * FROM resources WHERE id = ?1').bind(id).first<ResourceRow>();
+  return jsonResponse({ ok: true, resource: row ? toPublicResource(row) : undefined, message: '资源链接已更新。' }, 200, origin, env);
+}
+
+async function handleDeleteResource(request: Request, env: Env, origin: string | null, id: string) {
+  if (!(await isAdminAuthorized(request, env))) {
+    return jsonResponse({ ok: false, error: '仅管理员可删除资源。' }, 401, origin, env);
+  }
+  await env.DB.prepare('DELETE FROM resources WHERE id = ?1').bind(id).run();
+  return jsonResponse({ ok: true, message: '已删除该资源。' }, 200, origin, env);
+}
+
 /* ==================== Router ==================== */
 
 export default {
@@ -1536,6 +1956,49 @@ export default {
     }
     if (method === 'GET' && pathname === '/public/members') {
       return handlePublicMembers(env, origin);
+    }
+
+    // D1 Content routes (public read; lab member or admin create; admin-only edit/delete)
+    if (method === 'GET' && pathname === '/public/schedules') {
+      return handleListSchedules(env, origin);
+    }
+    if (method === 'POST' && pathname === '/schedules') {
+      return handleCreateSchedule(request, env, origin);
+    }
+    const schMatch = pathname.match(/^\/schedules\/([^/]+)$/);
+    if (schMatch && method === 'PATCH') {
+      return handleUpdateSchedule(request, env, origin, decodeURIComponent(schMatch[1]));
+    }
+    if (schMatch && method === 'DELETE') {
+      return handleDeleteSchedule(request, env, origin, decodeURIComponent(schMatch[1]));
+    }
+
+    if (method === 'GET' && pathname === '/public/publications') {
+      return handleListPublications(env, origin);
+    }
+    if (method === 'POST' && pathname === '/publications') {
+      return handleCreatePublication(request, env, origin);
+    }
+    const pubMatch = pathname.match(/^\/publications\/([^/]+)$/);
+    if (pubMatch && method === 'PATCH') {
+      return handleUpdatePublication(request, env, origin, decodeURIComponent(pubMatch[1]));
+    }
+    if (pubMatch && method === 'DELETE') {
+      return handleDeletePublication(request, env, origin, decodeURIComponent(pubMatch[1]));
+    }
+
+    if (method === 'GET' && pathname === '/public/resources') {
+      return handleListResources(env, origin);
+    }
+    if (method === 'POST' && pathname === '/resources') {
+      return handleCreateResource(request, env, origin);
+    }
+    const resMatch = pathname.match(/^\/resources\/([^/]+)$/);
+    if (resMatch && method === 'PATCH') {
+      return handleUpdateResource(request, env, origin, decodeURIComponent(resMatch[1]));
+    }
+    if (resMatch && method === 'DELETE') {
+      return handleDeleteResource(request, env, origin, decodeURIComponent(resMatch[1]));
     }
 
     // Auth routes
