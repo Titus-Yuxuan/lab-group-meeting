@@ -254,8 +254,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto max-w-[1220px]">{children}</div>
       </main>
 
-      {/* Editorial Footer */}
-      <footer className="relative z-10 hidden px-4 pb-8 sm:px-6 lg:block">
+      {/* Editorial Footer (kept at z-[1], strictly below main content, headers, and modals) */}
+      <footer className="relative z-[1] hidden px-4 pb-8 sm:px-6 lg:block">
         <div className="mx-auto max-w-[1220px]">
           <div
             className="paper-card grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-4 text-[13px]"

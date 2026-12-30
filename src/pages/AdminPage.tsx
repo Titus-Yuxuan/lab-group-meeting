@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { GlassButton, GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
 import { toast } from '@/components/liquid-glass/glass-toast';
@@ -578,9 +579,9 @@ export function AdminPage() {
       )}
 
       {/* Full Applicant / User Detail Modal */}
-      {detailUser && (
+      {detailUser && createPortal(
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center overflow-x-hidden overscroll-x-none bg-[#181613]/35 px-4 pt-20 pb-8 backdrop-blur-sm touch-pan-y"
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-x-hidden overscroll-x-none bg-[#181613]/35 p-4 backdrop-blur-sm touch-pan-y"
           onClick={() => setDetailUser(null)}
         >
           <div
@@ -736,13 +737,14 @@ export function AdminPage() {
               </GlassButton>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Create / Edit Modal */}
-      {modalMode && (
+      {modalMode && createPortal(
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center overflow-x-hidden overscroll-x-none bg-[#181613]/35 px-4 pt-20 pb-8 backdrop-blur-sm touch-pan-y"
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-x-hidden overscroll-x-none bg-[#181613]/35 p-4 backdrop-blur-sm touch-pan-y"
           onClick={closeModal}
         >
           <form
@@ -999,7 +1001,8 @@ export function AdminPage() {
               </GlassButton>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
